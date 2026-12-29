@@ -639,6 +639,8 @@ input{font-family:inherit}
           <span id="startTxt">开始双人对战</span>
         </button>
         <div class="start-note" id="startNote">看中文拼单词 · 拼完自动判定 · 答对立刻跟着歌起舞，连续答对连续跳，拼错就停下</div>
+        <div class="start-note" id="danceStatus" style="opacity:.85">舞者模型后台加载中…可先开始游戏</div>
+        <button class="start-btn hidden" id="danceRetry" type="button" style="margin-top:8px"><span>重试加载舞者</span></button>
       </div>
     </div>
   </div>
@@ -1289,25 +1291,36 @@ function isDancing(pl, t){ return !!danceState(pl, t); }
 
 const GL_CANVAS = $('#stage3d');
 function dancerKeysForMode(){ return S.mode === 'solo' ? ['teto'] : ['len', 'miku']; }
+function setDanceStatus(txt, showRetry){
+  const el = $('#danceStatus'); if(el) el.textContent = txt;
+  const btn = $('#danceRetry'); if(btn) btn.classList.toggle('hidden', !showRetry);
+}
 async function loadDancers(){
   // 只加载当前模式用到的模型（双人：镜音レン + 初音ミク；单人：重音テト），切换模式时再补载
+  // 界面先行：模型/贴图后台并行加载，失败给重试，不卡菜单、不挡开始游戏
   if(DANCE_LOADING) return;
   const keys = dancerKeysForMode();
   const D3 = window.Dance3D;
-  if(!D3 || !window.MMD_ASSETS){ DANCE_FAIL = 'Dance3D bundle missing'; return; }
+  if(!D3 || !window.MMD_ASSETS){ DANCE_FAIL = 'Dance3D bundle missing'; setDanceStatus('舞者加载失败，可先开始游戏（无3D舞者）', true); return; }
   if(DANCE_READY){
     const missing = keys.filter(k => !(D3.state.models && D3.state.models[k]));
-    if(!missing.length) return;
+    if(!missing.length){ setDanceStatus('舞者已就绪 ✓', false); return; }
   }
   DANCE_LOADING = true;
+  setDanceStatus('舞者模型后台加载中…可先开始游戏', false);
   try{
-    await D3.init(window.MMD_ASSETS, GL_CANVAS, keys);
-    if(!D3.state.ready) throw new Error(D3.state.failed || '3D init failed');
+    await D3.init(window.MMD_ASSETS, GL_CANVAS, keys, (loaded, total) => {
+      if(total > 0) setDanceStatus('舞者贴图加载中 ' + loaded + '/' + total + '…可先开始游戏', false);
+    });
+    const have = keys.filter(k => D3.state.models && D3.state.models[k]);
+    if(!have.length) throw new Error(D3.state.failed || '3D init failed');
     DANCE_READY = true; DANCE_FAIL = '';
+    setDanceStatus(have.length < keys.length ? '部分舞者已就绪，另一个加载失败' : '舞者已就绪 ✓', have.length < keys.length);
     renderScene(performance.now());
   }catch(e){
     DANCE_FAIL = String((e && (e.message || e)) || e);
     if(!window.Dance3D || !window.Dance3D.state || !window.Dance3D.state.ready) DANCE_READY = false;
+    setDanceStatus('舞者加载失败（网络较慢？）可先开始游戏，或重试', true);
     try{ console.warn('dancers load failed', e); }catch(_){}
   }
   DANCE_LOADING = false;
@@ -2832,7 +2845,13 @@ async function init(){
   exposeDebug();
   requestAnimationFrame(frame);
   prepareSong();
+  const rb = $('#danceRetry');
+  if(rb) rb.addEventListener('click', () => { DANCE_FAIL = ''; loadDancers(); });
   loadDancers();
+  // 歌曲后台预载（空闲时，不与模型抢带宽）：开始游戏时边下边播
+  const preloadSong = () => { try{ const a = new Audio(); a.preload = 'auto'; a.src = SONG_URL; }catch(e){} };
+  if(window.requestIdleCallback) requestIdleCallback(preloadSong, { timeout: 8000 });
+  else setTimeout(preloadSong, 4000);
 }
 </script>
 
@@ -6127,6 +6146,21 @@ function b64ToBytes(b64){
   for(let i=0;i<n;i++) out[i] = bin.charCodeAt(i);
   return out;
 }
+async function fetchBytes(url){
+  // 慢网络：单次最长等60秒，失败自动重试一次，避免无限卡在加载
+  let lastErr = null;
+  for(let attempt = 0; attempt < 2; attempt++){
+    try{
+      const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 60000) : null;
+      const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if(timer) clearTimeout(timer);
+      if(!resp.ok) throw new Error('HTTP ' + resp.status + ' ' + url);
+      return new Uint8Array(await resp.arrayBuffer());
+    }catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error('fetch failed ' + url);
+}
 async function gunzip(bytes){
   if(typeof DecompressionStream === 'undefined') throw new Error('no DecompressionStream');
   const ds = new DecompressionStream('gzip');
@@ -6154,13 +6188,14 @@ function createRenderer(canvas){
 async function loadModel(key, info, vmdBlobUrl){
   return new Promise(async (resolve, reject) => {
     try{
-      const pmxBytes = await gunzip(new Uint8Array(await (await fetch(info.pmx)).arrayBuffer()));
+      const pmxBytes = await gunzip(await fetchBytes(info.pmx));
       const pmxBlobUrl = URL.createObjectURL(new Blob([pmxBytes], { type:'application/octet-stream' }));
       const pmxPath = 'mmd-virtual/' + key + '.pmx';
       const vmdPath = 'mmd-virtual/dance.vmd';
       const cache = {};
       Object.keys(info.tex || {}).forEach(k => { cache[k] = info.tex[k]; });
       const manager = new T.LoadingManager();
+      manager.onProgress = (url, loaded, total) => { if(S.onProgress) { try{ S.onProgress(loaded, total); }catch(e){} } };
       manager.setURLModifier((url) => {
         if(url === pmxPath) return pmxBlobUrl;
         if(url === vmdPath) return vmdBlobUrl;
@@ -6229,13 +6264,14 @@ const LOADING = {};
 function ensure(keys){
   if(!S.assets) return Promise.resolve(S);
   const list = (keys || []).filter(k => S.assets.models[k] && !S.models[k] && !LOADING[k]);
-  return Promise.all(list.map(k => {
+  return Promise.allSettled(list.map(k => {
     const p = loadModel(k, S.assets.models[k], S.vmdUrl).then(M => { delete LOADING[k]; return M; }, e => { delete LOADING[k]; throw e; });
     LOADING[k] = p;
     return p;
   })).then(() => S);
 }
-async function init(assets, canvas, keys){
+async function init(assets, canvas, keys, onProgress){
+  if(onProgress) S.onProgress = onProgress;
   if(S.ready) return ensure(keys);
   if(S.initing) return S.initing.then(() => ensure(keys));
   S.initing = (async () => {
@@ -6255,13 +6291,13 @@ async function init(assets, canvas, keys){
     S.camera = new T.PerspectiveCamera(FOV, 1, 0.5, 600);
     S.camera.position.set(0, 0, 60);
     // VMD: gunzip → blob url
-    const vmdBytes = await gunzip(new Uint8Array(await (await fetch(assets.vmd)).arrayBuffer()));
+    const vmdBytes = await gunzip(await fetchBytes(assets.vmd));
     S.vmdUrl = URL.createObjectURL(new Blob([vmdBytes], { type:'application/octet-stream' }));
     S.ready = true;
     await ensure(keys || Object.keys(assets.models));
     return S;
   })();
-  S.initing.catch(e => { S.failed = String(e && (e.message || e)); });
+  S.initing.catch(e => { S.failed = String(e && (e.message || e)); S.initing = null; S.ready = false; });
   return S.initing;
 }
 

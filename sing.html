@@ -593,19 +593,44 @@ async function mountAudio(blob){
     audio.loop = false;
     audio.preload = 'auto';
     audio.addEventListener('ended', onAudioEnded);
+    // 慢网络：只提示缓冲状态，绝不判载入失败、不卡界面
+    audio.addEventListener('waiting', ()=>{ if(S.playing) $('meta').textContent='音乐缓冲中…'; });
+    audio.addEventListener('stalled', ()=>{ if(!S.playing) $('meta').textContent='音乐加载中…（网络较慢，可先看词）'; });
+    audio.addEventListener('playing', ()=>{ if(S.playing) $('meta').textContent='♪ 播放中'; });
+    audio.addEventListener('canplay', ()=>{
+      S.audioLoaded=true;
+      if(!S.playing) $('meta').textContent='已就绪 · 点击「开始」';
+    });
+    audio.addEventListener('error', ()=>{
+      // 真出错也只提示+允许重试，不锁死界面
+      if(!S.playing) $('meta').textContent='音乐加载失败，点「开始」将重试加载';
+    });
   }
   attachAnalyser();          // 建好 audio 就接上 WebAudio 分析节点（波形 + 3D 律动）
   applyVolume();
   audio.src = objUrl;
   audio.load();
-  await new Promise((res)=>{
-    let done=false; const fin=()=>{ if(!done){ done=true; res(); } };
-    for(const ev of ['loadedmetadata','canplay','canplaythrough','error']){
-      audio.addEventListener(ev, fin, {once:true});
-    }
-    setTimeout(fin, 8000);
+  return true;               // 不等元数据：后台加载，播放时再等 canplay
+}
+
+// 播放前等 canplay（最多等 timeoutMs，超时也放行让浏览器边下边播）
+function waitCanPlay(timeoutMs){
+  if(!audio || audio.readyState >= 3) return Promise.resolve(true);
+  return new Promise((res)=>{
+    let done=false;
+    const fin=(v)=>{ if(!done){ done=true; cleanup(); res(v); } };
+    const onOk=()=>fin(true);
+    const onErr=()=>fin(false);
+    const cleanup=()=>{
+      audio.removeEventListener('canplay', onOk);
+      audio.removeEventListener('canplaythrough', onOk);
+      audio.removeEventListener('error', onErr);
+    };
+    audio.addEventListener('canplay', onOk);
+    audio.addEventListener('canplaythrough', onOk);
+    audio.addEventListener('error', onErr);
+    setTimeout(()=>fin(audio.readyState >= 2), timeoutMs || 20000);
   });
-  return audio.readyState >= 1;
 }
 
 function onAudioEnded(){
@@ -1014,6 +1039,12 @@ async function togglePlay(){
   if(!S.startedOnce){
     if(ac && ac.state==='suspended') ac.resume().catch(()=>{});
     $('btnPlay').disabled=true;
+    if(audio && audio.error){ try{ audio.load(); }catch(e){} }
+    if(!audio || audio.readyState < 3){
+      $('meta').textContent='音乐加载中…马上好';
+      await waitCanPlay(20000);
+      $('meta').textContent='已就绪 · 点击「开始」';
+    }
     await countdown();
     S.startedOnce=true;
     $('btnPlay').disabled=false;
@@ -1076,24 +1107,17 @@ function showPlaybackControls(visible){
 }
 
 async function loadDefaultSong(){
-  $('meta').textContent='正在载入歌曲…';
-  try{
-    const ok=await mountAudio('assets/sing-bgm.mp3');
-    if(!ok){ $('meta').textContent='载入失败：音频无法播放'; return false; }
-    S.audioReady=true;
-    S.bars=SONG_BARS;
-    S.rhythm=SONG_RHYTHM.slice();
-    buildList(); S.curBar=0; lastWord=-1; renderWord();
-    showPlaybackControls(true);
-    $('btnPlay').disabled=false;
-    $('btnPlay').textContent='▶ 开始';
-    $('meta').textContent='已就绪 · 点击「开始」';
-    return true;
-  }catch(e){
-    console.warn(e);
-    $('meta').textContent='载入失败';
-    return false;
-  }
+  // 先进入可玩界面（词表/按钮立刻可用），音乐后台加载，不再因音频慢卡在载入页
+  S.audioReady=true;
+  S.bars=SONG_BARS;
+  S.rhythm=SONG_RHYTHM.slice();
+  buildList(); S.curBar=0; lastWord=-1; renderWord();
+  showPlaybackControls(true);
+  $('btnPlay').disabled=false;
+  $('btnPlay').textContent='▶ 开始';
+  $('meta').textContent='音乐加载中…可先看词，点「开始」后等音乐就绪';
+  try{ await mountAudio('assets/sing-bgm.mp3'); }catch(e){ console.warn(e); }
+  return true;
 }
 
 /* ==========================================================
