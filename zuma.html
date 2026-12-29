@@ -625,7 +625,7 @@ let track = null, bgCanvas = null;
 
 let state = "menu"; // menu | playing | paused | sucking | won | lost
 let balls = [], nextBallId = 1, spawned = 0, totalBalls = 20;
-let wordBag = [], lastSpawnColor = 0, lastSpawnRun = 0;
+let wordBag = [], upcomingWords = [], lastSpawnColor = 0, lastSpawnRun = 0;
 
 let cur = null, nxt = null, shot = null;
 let angle = -Math.PI / 2, targetIdx = -1;
@@ -931,7 +931,7 @@ function refillBag() {
 
 function drawNextTrackWord() {
   const lv = levelAt(cfg.mapId, cfg.stage);
-  const used = new Set(balls.map(b => b.word.en));
+  const used = new Set([...balls.map(b => b.word.en), ...upcomingWords.map(w => w.en)]);
   const wantSame = lastSpawnColor && lastSpawnRun < 2 && Math.random() < lv.pairChance;
   const multiUnit = cfg.units.length >= 2;
   for (let t = 0; t < 3; t++) {
@@ -957,11 +957,17 @@ function pickColorKey(word) {
   return choices[Math.floor(Math.random() * choices.length)];
 }
 
-function spawnOneBall() {
-  const w = drawNextTrackWord();
+function spawnOneBall(spawnS = 0) {
+  // 炮台预留的未来词优先出球，保证玩家等得到目标；若该词已被射错插入轨道则跳过避免重复
+  let w = null;
+  while (upcomingWords.length) {
+    const cand = upcomingWords.shift();
+    if (!balls.some(b => b.word.en === cand.en)) { w = cand; break; }
+  }
+  if (!w) w = drawNextTrackWord();
   const cKey = pickColorKey(w);
   if (cKey === lastSpawnColor) lastSpawnRun++; else { lastSpawnColor = cKey; lastSpawnRun = 1; }
-  balls.unshift({ id: nextBallId++, s: 0, word: w, cKey, flash: 0, scale: 1, powerup: null });
+  balls.unshift({ id: nextBallId++, s: spawnS, word: w, cKey, flash: 0, scale: 1, powerup: null });
   spawned++;
 }
 
@@ -989,26 +995,77 @@ function pickStreakReward() {
   return "rainbow";
 }
 
-function makeShot(excludeEn = null) {
-  let pool = visibleBalls();
-  if (!pool.length) pool = balls;
-  if (!pool.length) return null;
-  const alt = excludeEn && pool.length > 1 ? pool.filter(b => b.word.en !== excludeEn) : pool;
-  const list = alt.length ? alt : pool;
+function remainingToSpawn() { return Math.max(0, totalBalls - spawned); }
+
+function pickWeightedWord(words) {
   const wb = loadWrong(), weighted = [];
-  for (const b of list) {
-    const wt = 1 + Math.min(3, wb[b.word.en] || 0);
-    for (let k = 0; k < wt; k++) weighted.push(b);
+  for (const w of words) {
+    const wt = 1 + Math.min(3, wb[w.en] || 0);
+    for (let k = 0; k < wt; k++) weighted.push(w);
   }
-  const pick = weighted[Math.floor(Math.random() * weighted.length)];
+  return weighted[Math.floor(Math.random() * weighted.length)];
+}
+
+// 从词袋前部挑一个未来词并预留进待出队列：它必然按队列顺序进入轨道，不会是永远等不到的词
+function reserveFutureWord(excludeEn = null) {
+  if (remainingToSpawn() <= upcomingWords.length) return null;
+  if (!wordBag.length) refillBag();
+  const onTrack = new Set(balls.map(b => b.word.en));
+  const reserved = new Set(upcomingWords.map(w => w.en));
+  const usable = w => !onTrack.has(w.en) && !reserved.has(w.en) && w.en !== excludeEn;
+  let idxs = wordBag.slice(0, 18).map((w, i) => i).filter(i => usable(wordBag[i]));
+  if (!idxs.length) idxs = wordBag.map((w, i) => i).filter(i => usable(wordBag[i]));
+  if (!idxs.length) return null;
+  const wb = loadWrong(), weighted = [];
+  for (const i of idxs) {
+    const wt = 1 + Math.min(3, wb[wordBag[i].en] || 0);
+    for (let k = 0; k < wt; k++) weighted.push(i);
+  }
+  const idx = weighted[Math.floor(Math.random() * weighted.length)];
+  const word = wordBag.splice(idx, 1)[0];
+  upcomingWords.push(word);
+  return word;
+}
+
+function makeShot(excludeEn = null) {
   const dir = cfg.mode === "mixed" ? (Math.random() < 0.5 ? "cn2en" : "en2cn") : cfg.mode;
-  return { word: pick.word, dir, special: null };
+  let chainPool = visibleBalls();
+  if (!chainPool.length) chainPool = balls;
+  // 约一半从当前链抽、一半从待出队列/词袋前部抽：目标可能还没进场，需等待或换备用球，不再必然立刻匹配
+  if (remainingToSpawn() > 0 && (!chainPool.length || Math.random() < 0.5)) {
+    const reservedCands = upcomingWords.filter(w => w.en !== excludeEn && !balls.some(b => b.word.en === w.en));
+    let word = null;
+    if (reservedCands.length && (remainingToSpawn() <= upcomingWords.length || Math.random() < 0.5)) {
+      word = pickWeightedWord(reservedCands);
+    } else {
+      word = reserveFutureWord(excludeEn) || (reservedCands.length ? pickWeightedWord(reservedCands) : null);
+    }
+    if (word) return { word, dir, special: null };
+  }
+  if (chainPool.length) {
+    const alt = excludeEn && chainPool.length > 1 ? chainPool.filter(b => b.word.en !== excludeEn) : chainPool;
+    const list = (alt.length ? alt : chainPool).map(b => b.word);
+    return { word: pickWeightedWord(list), dir, special: null };
+  }
+  // 链空但本关还没出完：从待出队列补装，炮台永不黑空
+  const word = reserveFutureWord(excludeEn) || upcomingWords.find(w => w.en !== excludeEn) || upcomingWords[0] || null;
+  return word ? { word, dir, special: null } : null;
 }
 
 function validateShot(s, excludeEn = null) {
   if (!s) return makeShot(excludeEn);
   if (s.special) return s;
-  return balls.some(b => b.word.en === s.word.en) ? s : makeShot(excludeEn);
+  // 词在当前链上、或已预留在待出队列中（即将进场）都保留，不强制换掉
+  if (balls.some(b => b.word.en === s.word.en) || upcomingWords.some(w => w.en === s.word.en)) return s;
+  return makeShot(excludeEn);
+}
+
+// cur/nxt 任一为空时自动补装（本关全部出完且链空=胜利时除外）
+function ensureShots() {
+  if (state !== "playing") return;
+  if (spawned >= totalBalls && balls.length === 0) return;
+  if (!cur) cur = makeShot(nxt && !nxt.special ? nxt.word.en : null);
+  if (!nxt) nxt = makeShot(cur && !cur.special ? cur.word.en : null);
 }
 
 const dirOf = s => s && s.dir ? s.dir : (cfg.mode === "en2cn" ? "en2cn" : "cn2en");
@@ -1024,6 +1081,7 @@ function setupMenuPreview() {
   track = buildTrack(cfg.mapId, cfg.stage);
   renderBackgroundCache();
   balls = []; nextBallId = 1; lastSpawnColor = 0; lastSpawnRun = 0;
+  upcomingWords = []; spawned = 0; totalBalls = levelAt(cfg.mapId, cfg.stage).total;
   refillBag();
   for (let i = 0; i < 14; i++) {
     const w = drawNextTrackWord(), cKey = pickColorKey(w);
@@ -1064,6 +1122,7 @@ function startGame() {
 
   balls = []; nextBallId = 1; lastSpawnColor = 0; lastSpawnRun = 0;
   spawned = 0; totalBalls = lv.total; rushRemaining = lv.rushCount;
+  upcomingWords = [];
   refillBag(); spawnOneBall();
 
   score = 0; streak = 0; maxStreak = 0; maxChain = 0;
@@ -1189,6 +1248,7 @@ function updateModeToggleBtn() {
   $("modeToggleBtn").textContent = cfg.mode === "cn2en" ? "中→英" : (cfg.mode === "en2cn" ? "英→中" : "混合");
 }
 function refreshSpareUI() {
+  ensureShots();
   const orb = $("spareOrb");
   if (!nxt) { orb.textContent = "?"; return; }
   const txt = shotBallLabel(nxt);
@@ -1475,6 +1535,7 @@ function finishAfterShot() {
   if (spawned >= totalBalls && balls.length === 0) { endGame(true); return; }
   cur = validateShot(nxt);
   nxt = makeShot(cur && !cur.special ? cur.word.en : null);
+  ensureShots();
   if (pendingReward && cur) {
     const p = POWERUPS[pendingReward];
     cur = { word: cur.word, dir: dirOf(cur), special: pendingReward };
@@ -1569,10 +1630,13 @@ function updatePhysics(dt) {
     powerSpawnTimer = lv.powerInterval * (0.85 + Math.random() * 0.3);
   }
 
-  // 从入口持续吐球（倒退期间暂不吐新球）
-  if (reverseTimer <= 0 && spawned < totalBalls && (balls.length === 0 || balls[0].s >= DIAM)) {
-    spawnOneBall();
+  // 从入口持续吐球（倒退期间暂不吐新球）；链上球少时放宽出球间距加速供球，
+  // 新球落在入口后方保持正好一个球径间距，不与前球重叠
+  const spawnGap = balls.length < 6 ? DIAM * 0.55 : DIAM;
+  if (reverseTimer <= 0 && spawned < totalBalls && (balls.length === 0 || balls[0].s >= spawnGap)) {
+    spawnOneBall(balls.length ? Math.min(0, balls[0].s - DIAM) : 0);
   }
+  ensureShots();
 
   // 滚动速度计算（倒退 > 冻结 > 减速 > 正常冲刺/推进 > 终点缓冲）
   let moveSpeed = (lv.baseSpeed + Math.min(1, gameTime / 90) * (lv.maxSpeed - lv.baseSpeed)) * diffM;
@@ -1582,6 +1646,8 @@ function updatePhysics(dt) {
   }
   const headProg = balls.length ? balls[balls.length - 1].s / track.totalLength : 0;
   if (headProg > 0.84 && rushRemaining === 0) moveSpeed *= 0.86;
+  // 链上球太少且还有球待出时加速推进供球，避免清得比出得快、轨道断供（球头接近终点时不加速）
+  if (balls.length < 6 && spawned < totalBalls && headProg < 0.72) moveSpeed = Math.max(moveSpeed, 95 * diffM);
   if (slowTimer > 0) moveSpeed *= 0.4;
   if (freezeTimer > 0) moveSpeed = 0;
   if (reverseTimer > 0) moveSpeed = -95;
@@ -1703,9 +1769,10 @@ function updatePhysics(dt) {
 
   targetIdx = computeAimTarget();
 
-  if (balls.length > 0 && cur && !cur.special && !balls.some(b => b.word.en === cur.word.en)) {
+  if (cur && !cur.special && !balls.some(b => b.word.en === cur.word.en) && !upcomingWords.some(w => w.en === cur.word.en)) {
     cur = validateShot(cur); refreshSpareUI();
   }
+  ensureShots();
   const vis = visibleBalls();
   if (vis.length >= 2 && cur && nxt && !cur.special && !nxt.special && cur.word.en === nxt.word.en) {
     nxt = makeShot(cur.word.en); refreshSpareUI();
