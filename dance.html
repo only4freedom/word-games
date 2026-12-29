@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23130f30'/%3E%3Cpath d='M26 44V18l22-5v26' fill='none' stroke='%23ffd447' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='20' cy='44' r='7' fill='%23ff3d6e'/%3E%3Ccircle cx='42' cy='39' r='7' fill='%233aa0ff'/%3E%3C/svg%3E">
 <style>
 /* ============================================================
-   单词劲舞团 · WORD DANCE — 单文件离线版（横屏）
+   单词劲舞团 · WORD DANCE — 竖屏单人 / 横屏双人
    布局：全屏 16:9 横屏。左侧霓虹街舞舞台 Canvas，右侧 HUD + 答题面板
         菜单 / 结算为右侧卡片，左侧展示舞台与舞者
    ============================================================ */
@@ -463,10 +463,29 @@ body.low-perf .start-btn::after,body.low-perf .fs-overlay::before,body.low-perf 
 #rotateHint small{font-size:12px;color:var(--muted);font-weight:700;line-height:1.6}
 @keyframes rotHint{from{transform:rotate(-82deg)}to{transform:rotate(0deg)}}
 
-/* 仅横屏：竖屏（含手机竖拿 / 窄竖窗）显示旋转提示，不做竖屏布局 */
+/* 竖屏：单人模式可直接玩（舞者在上、答题在下）；双人需横屏，点双人自动尝试转横屏 */
+.mode-tab.need-land{opacity:.55;filter:grayscale(.35)}
+.mode-tab.need-land small{color:#ffd447;font-weight:900}
 @media (orientation:portrait){
-  #rotateHint{display:flex}
-  #menu,#game,#result,#countdown,.overlay,#toast{display:none!important}
+  #rotateHint{display:none!important}
+  #menu{background:linear-gradient(180deg,rgba(5,6,18,.30) 0%,rgba(5,6,18,.08) 30%,rgba(5,6,18,.55) 62%,rgba(5,6,18,.96) 100%)}
+  .menu-inner{width:min(100%,540px);margin:0 auto;padding:14px 12px 16px;justify-content:flex-start}
+  .menu-top{margin-bottom:auto;text-align:center}
+  .kicker{justify-content:center}
+  .title{justify-content:center;font-size:clamp(32px,9vw,46px)}
+  .tagline{text-align:center}
+  .sheet{padding:10px}
+  .mode-tab small{display:block}
+  .toggles{gap:7px 12px}
+  .switch{font-size:10.5px}
+  #game{--ans-h:clamp(216px,34vh,320px)}
+  #hud{padding:0 8px;gap:5px}
+  .vol-pill input[type=range]{width:52px}
+  .answers{padding:7px 8px 9px}
+  .pane.solo{flex:1 1 auto;max-width:100%}
+  #result{justify-content:center;padding:10px 10px}
+  .res-wrap{width:min(94vw,480px);min-width:0}
+  #toast{max-width:92%}
 }
 @media (max-height:430px){
   #game{--ans-h:clamp(136px,37.5vh,152px)}
@@ -605,7 +624,7 @@ body.low-perf .start-btn::after,body.low-perf .fs-overlay::before,body.low-perf 
         <div class="mode-tabs" id="modeTabs">
           <button class="mode-tab on" type="button" data-mode="versus">
             <span class="mt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h1A4.5 4.5 0 0 1 13 18.5V20"/><path d="M13 14.4a4.5 4.5 0 0 1 3.2-1.4h.8a4 4 0 0 1 4 4V20"/></svg></span>
-            <span><b>双人对战</b><small>同屏分屏对战</small></span>
+            <span><b>双人对战</b><small id="versusNote">同屏分屏对战</small></span>
           </button>
           <button class="mode-tab" type="button" data-mode="solo">
             <span class="mt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.3 5.1 5.7.6-4.3 3.8 1.2 5.5L12 15.2 7.1 18l1.2-5.5L4 8.7l5.7-.6z"/></svg></span>
@@ -641,7 +660,7 @@ body.low-perf .start-btn::after,body.low-perf .fs-overlay::before,body.low-perf 
         <div class="set-row toggles">
           <label class="switch"><input type="checkbox" id="sfxChk" checked><i></i><span>音效</span></label>
           <label class="switch" id="flipWrap"><input type="checkbox" id="flipChk"><i></i><span>右侧面板倒置<small>P2 · 面对面玩</small></span></label>
-          <label class="switch"><input type="checkbox" id="watchChk"><i></i><span>欣赏模式<small>自动答题 · 双人自跳</small></span></label>
+          <label class="switch"><input type="checkbox" id="watchChk"><i></i><span>欣赏模式<small>自动答题 · 自动跳舞</small></span></label>
           <label class="switch"><input type="checkbox" id="lowChk"><i></i><span>低配模式<small>老电脑更流畅</small></span></label>
         </div>
 
@@ -737,11 +756,6 @@ body.low-perf .start-btn::after,body.low-perf .fs-overlay::before,body.low-perf 
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <div id="rotateHint">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.5 18.5h3"/><path d="M3.5 8.5A8.5 8.5 0 0 1 5 5.6"/><path d="M2 5.5l3 .2.2 3"/></svg>
-    <b>请横屏游玩</b>
-    <small>旋转手机 / 平板至横屏；电脑端请拉宽窗口<br>单词劲舞团只支持横屏舞台</small>
-  </div>
 </div>
 </div>
 
@@ -1366,8 +1380,8 @@ function danceState(pl, t){
 function isDancing(pl, t){ return !!danceState(pl, t); }
 
 const GL_CANVAS = $('#stage3d');
-/* 当前模式所需舞者：欣赏模式强制双人；单人只需重音テト；双人需镜音レン+初音ミク */
-function dancerKeysForMode(){ return (S.watch || S.mode !== 'solo') ? ['len', 'miku'] : ['teto']; }
+/* 当前模式所需舞者：单人（含单人欣赏）只需重音テト；双人（含双人欣赏）需镜音レン+初音ミク */
+function dancerKeysForMode(){ return S.mode === 'solo' ? ['teto'] : ['len', 'miku']; }
 let DANCE_TEX = { loaded:0, total:0 };
 let DANCE_FAILED_KEYS = [];
 let DANCE_PENDING = false;
@@ -1408,7 +1422,7 @@ function updateStartGate(){
   if(retry) retry.classList.toggle('hidden', !(dFail || mFail));
 }
 async function loadDancers(force){
-  // 只加载当前模式用到的模型（双人/欣赏：镜音レン + 初音ミク；单人：重音テト），切换模式时再补载。
+  // 只加载当前模式用到的模型（双人：镜音レン + 初音ミク；单人：重音テト），切换模式时再补载。
   // 未就绪时开始按钮禁用（见 updateStartGate），避免进去只有答题、无人物无音乐。
   if(DANCE_LOADING){ DANCE_PENDING = true; updateStartGate(); return; }
   const keys = dancerKeysForMode();
@@ -1976,7 +1990,7 @@ function sceneLayout(){
     }
   } else {
     // 横屏铺满：舞台占上方全部宽度，舞者左右分立，下方为通栏答题区
-    if(solo){ const sc = Math.min(sh * 0.70, W * 0.30) / 206; dancers.push({ i:0, x:W * 0.5, sc }); }
+    if(solo){ const sc = Math.min(sh * 0.70, W * (isPortrait() ? 0.62 : 0.30)) / 206; dancers.push({ i:0, x:W * 0.5, sc }); }
     else {
       const sc = Math.min(sh * 0.66, W * 0.26) / 206;
       dancers.push({ i:0, x:W * 0.27, sc }); dancers.push({ i:1, x:W * 0.73, sc });
@@ -2177,6 +2191,66 @@ function toast(msg, ms){
   el.textContent = msg; el.classList.add('show');
   clearTimeout(_toastT); _toastT = setTimeout(()=>el.classList.remove('show'), ms || 2300);
 }
+
+/* ---------- 屏幕方向：竖屏单人可玩；选双人才尝试转横屏 ---------- */
+let _pendingVersus = false;   // 竖屏点了双人、等转到横屏后自动切双人
+let _fsForVersus = false;     // 是否为双人横屏主动进了全屏（切回单人时退出）
+function isPortrait(){ return window.innerHeight > window.innerWidth; }
+async function lockLandscape(){
+  try{
+    if(!document.fullscreenElement && document.documentElement.requestFullscreen){
+      await document.documentElement.requestFullscreen();
+      _fsForVersus = true;
+    }
+    if(screen.orientation && screen.orientation.lock){
+      await screen.orientation.lock('landscape');
+      return true;
+    }
+    return false;
+  }catch(e){ return false; }
+}
+function unlockOrientation(exitFs){
+  try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+  if(exitFs && _fsForVersus && document.fullscreenElement){
+    try{ const p = document.exitFullscreen(); if(p && p.catch) p.catch(()=>{}); }catch(e){}
+  }
+  if(exitFs) _fsForVersus = false;
+}
+function applyVersus(){
+  _pendingVersus = false;
+  if(S.mode !== 'versus'){ S.mode = 'versus'; saveCfg(); }
+  renderMenu(); loadDancers(false); updateLayout();
+}
+function selectVersus(){
+  if(!isPortrait()){ applyVersus(); return; }
+  // 竖屏下双人不可直接选：先尝试全屏+锁定横屏，成功/手动旋转到横屏后自动切双人
+  _pendingVersus = true;
+  toast('双人需横屏，正在切换…');
+  lockLandscape().then(ok => {
+    setTimeout(() => {
+      if(!_pendingVersus) return;
+      if(!isPortrait()){ applyVersus(); toast('已横屏，双人对战就绪'); }
+      else if(!ok) toast('请手动旋转设备至横屏（电脑端拉宽窗口），转好自动切双人', 3600);
+    }, 350);
+  });
+}
+function handleOrientation(){
+  document.body.classList.toggle('portrait', isPortrait());
+  if(isPortrait()){
+    if(G.view === 'menu' && S.mode === 'versus' && !_pendingVersus){
+      S.mode = 'solo';   // 竖屏只能单人（含单人欣赏）；不写存档偏好之外的改动由 saveCfg 统一处理
+      renderMenu(); loadDancers(false);
+    }
+    if(G.view === 'playing' && G.mode === 'versus'){
+      pauseGame('rotate');
+      toast('双人需横屏，已暂停；转回横屏再继续', 3600);
+    }
+  } else if(_pendingVersus && G.view === 'menu'){
+    applyVersus();
+    toast('已横屏，双人对战就绪');
+  }
+}
+
 function openModal(html, actions){
   MODAL_ACTIONS = actions || {};
   const card = $('#modalCard'); card.innerHTML = html; card.scrollTop = 0;
@@ -2207,6 +2281,7 @@ function resizeCanvas(){
 }
 function measureVisW(){
   const W = VIEW.w, view = G.view;
+  if(isPortrait()) return W;   // 竖屏舞者居中全宽，菜单卡片在下方
   try{
     if(view === 'menu'){
       const r = $('.menu-inner').getBoundingClientRect();
@@ -2226,7 +2301,7 @@ function updateLayout(){
   if(inGame){
     let ansH = 0;
     try{ ansH = Math.round(answersEl.getBoundingClientRect().height); }catch(e){}
-    if(!ansH) ansH = Math.round(clamp(H * 0.27, 148, 204));
+    if(!ansH) ansH = Math.round(isPortrait() ? clamp(H * 0.34, 216, 320) : clamp(H * 0.27, 148, 204));
     G.ansH = ansH;
     G.stageH = Math.max(120, H - ansH);
     G.visW = W;
@@ -2248,10 +2323,12 @@ let _rsRaf = 0;
 function onResize(){
   cancelAnimationFrame(_rsRaf);
   _rsRaf = requestAnimationFrame(()=>{
+    handleOrientation();
     if(G.view === 'playing'){
       for(const pl of (G.players || [])){ if(pl.q){ fitPrompt(pl); fitTiles(pl); } }
     }
     updateLayout();
+    if(G.view === 'menu') renderMenu();
   });
 }
 
@@ -2610,6 +2687,7 @@ function fillPausePanel(){
 }
 function resumeGame(){
   if(G.view !== 'paused') return;
+  if(G.mode === 'versus' && isPortrait()){ toast('双人需横屏，转回横屏再继续', 3200); return; }
   const now = performance.now();
   G.pausedTotal += Math.max(0, now - G.pausedAt); G.view = 'playing'; G.pausedBy = '';
   $('#pause').classList.add('hidden'); closeModal();
@@ -2628,6 +2706,7 @@ function askEndPractice(){
   );
 }
 function startGame(){
+  if(S.mode === 'versus' && isPortrait()){ toast('双人需横屏，正在切换…'); selectVersus(); return; }
   if(!canStartGame()){ updateStartGate(); toast('舞者或音乐还没加载完成，加载完才能开始'); return; }
   S.names[0] = (S.names[0] || '').trim().slice(0, 6) || '玩家1';
   S.names[1] = (S.names[1] || '').trim().slice(0, 6) || '玩家2';
@@ -2680,6 +2759,7 @@ function goHome(silent){
   G._timerTxt = ''; G._timerLow = false;
   $('#menu').classList.remove('hidden');
   ATT.t0 = performance.now(); G.sceneT0 = ATT.t0;
+  if(S.mode === 'solo') unlockOrientation(true);
   renderMenu();
   updateLayout();
   if(!silent) sfxUi();
@@ -2772,7 +2852,15 @@ function endGame(reason){
 function renderMenu(){
   G.mode = S.mode;
   const vs = S.mode === 'versus';
-  $$('#modeTabs .mode-tab').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
+  $$('#modeTabs .mode-tab').forEach(b => {
+    b.classList.toggle('on', b.dataset.mode === S.mode);
+    if(b.dataset.mode === 'versus'){
+      const need = isPortrait();
+      b.classList.toggle('need-land', need);
+      b.setAttribute('aria-disabled', need ? 'true' : 'false');
+      const note = $('#versusNote'); if(note) note.textContent = need ? '双人需横屏 · 点此转横屏' : '同屏分屏对战';
+    }
+  });
   $('#namesRow').classList.toggle('hidden', !vs);
   $('#practiceNote').classList.toggle('hidden', vs);
   $('#flipWrap').classList.toggle('hidden', !vs);
@@ -2780,7 +2868,7 @@ function renderMenu(){
   $('#startBtn').classList.toggle('solo', !vs);
   updateStartGate();
   $('#startNote').textContent = S.watch
-    ? '欣赏模式 · 双人自动拼词答题、连击照涨、跟着整首歌跳到底 · 游戏中点「欣赏中 ✕」随时恢复手动'
+    ? '欣赏模式 · ' + (vs ? '双人' : '单人') + '自动拼词答题、连击照涨、跟着整首歌跳到底 · 游戏中点「欣赏中 ✕」随时恢复手动'
     : vs
     ? '看中文拼单词 · 拼完自动判定 · 答对立刻跟着歌起舞，连续答对连续跳，拼错就停下'
     : '单人练习 · 含短语题 · 键盘 A–Z 直接打字更快 · 答对跟歌起舞，连答对连跳 · 可随时「结束练习」结算';
@@ -2808,8 +2896,8 @@ function openHelp(){
     '<div class="ru"><span class="n">2</span><div><b>拼完最后一个字母自动判定：</b>顺序完全正确 → 舞者立刻跟着歌跳起来，<em>COOL / GREAT / PERFECT</em> 判定词按答题速度弹在人物头顶并得分；<b>跳舞期间照样能继续答题</b>；拼错判 <em>X</em>，扣分（最多扣 30，总分最低 0 分），面板抖动并显示正确拼写，连击中断、舞者立刻停下。</div></div>' +
     '<div class="ru"><span class="n">3</span><div><b>跳舞规则：</b>舞步就是这首歌<b>当前时间点</b>对应的动作——每次答对，舞者从歌曲当下的进度起舞 <em>5.6 秒</em>；窗口内继续答对就无缝续跳（再续 5.6 秒），一直对就一直跳。答错，或者停手超过时间没再答对，舞者就停下站回待机；之后答对会从歌曲<b>当时的进度</b>接着跳（不会倒回前面重跳）。</div></div>' +
     '<div class="ru"><span class="n">4</span><div><b>得分与模式：</b>答对 +100，连击每多一题再 +5（封顶 +50）。双人左右分屏各拼各的互不影响，单人练习含短语题、可随时结束结算。开始页可选 <b>U1–U6 单元</b>（可多选，只抽中这些单元的单词）；游戏中右上角滑块可调<b>音乐音量</b>。伴奏固定为《恋愛サーキュレーション（off vocal）》，整首约 4 分 15 秒，歌曲播完自动结算。</div></div>' +
-    '<div class="ru"><span class="n">5</span><div><b>操作：</b>触屏直接点字母块与退格；<b>单人练习可直接用键盘打字</b>——按 <span class="k">A–Z</span> 拼写、<span class="k">Backspace</span> 退格（接外接键盘更快，中文输入法开着也能打）；<span class="k">Esc</span> 暂停或继续（双人模式也可按 <span class="k">P</span> 暂停，单人模式 P 是普通字母）；电脑端请横屏全屏游玩。</div></div>' +
-    '<div class="ru"><span class="n">6</span><div><b>欣赏模式：</b>开始页打开开关即双人自动拼词答题，不用动手，舞者连跳整首歌、分数连击照涨；游戏中点顶部「欣赏中 ✕」随时关掉恢复手动。</div></div>' +
+    '<div class="ru"><span class="n">5</span><div><b>操作：</b>触屏直接点字母块与退格；<b>单人练习可直接用键盘打字</b>——按 <span class="k">A–Z</span> 拼写、<span class="k">Backspace</span> 退格（接外接键盘更快，中文输入法开着也能打）；<span class="k">Esc</span> 暂停或继续（双人模式也可按 <span class="k">P</span> 暂停，单人模式 P 是普通字母）；竖屏可玩单人；双人需横屏（点双人自动尝试转横屏）。</div></div>' +
+    '<div class="ru"><span class="n">6</span><div><b>欣赏模式：</b>开始页打开开关即自动拼词答题（单人/双人均可），不用动手，舞者连跳整首歌、分数连击照涨；游戏中点顶部「欣赏中 ✕」随时关掉恢复手动。</div></div>' +
     '<div class="ru"><span class="n">7</span><div><b>低配模式与加载：</b>老电脑卡顿可打开开始页的<b>低配模式</b>（降分辨率、限 30 帧、减特效，默认关闭）。舞者和音乐没加载完时开始按钮不可点，加载失败可点重试。</div></div>' +
     '</div><div class="btn-row"><button class="pbtn primary" type="button" data-act="close">知道了，开跳</button></div>';
   openModal(html, { close:closeModal, cancel:closeModal });
@@ -2872,8 +2960,13 @@ function frame(now){
 function bindEvents(){
   $('#modeTabs').addEventListener('click', e => {
     const b = e.target.closest('.mode-tab'); if(!b) return;
-    if(S.mode === b.dataset.mode) return;
-    S.mode = b.dataset.mode; saveCfg(); sfxUi(); renderMenu(); loadDancers();
+    if(b.dataset.mode === 'versus'){
+      if(S.mode === 'versus' && !isPortrait()) return;
+      sfxUi(); selectVersus(); return;
+    }
+    _pendingVersus = false;
+    if(S.mode === 'solo') { unlockOrientation(true); return; }
+    S.mode = 'solo'; saveCfg(); sfxUi(); unlockOrientation(true); renderMenu(); loadDancers(false); updateLayout();
   });
   $('#name0').addEventListener('input', e => { S.names[0] = e.target.value.slice(0, 6); saveCfg(); });
   $('#name1').addEventListener('input', e => { S.names[1] = e.target.value.slice(0, 6); saveCfg(); });
@@ -2901,8 +2994,7 @@ function bindEvents(){
   $('#sfxChk').addEventListener('change', e => { S.sfx = !!e.target.checked; saveCfg(); applyVolumes(); if(S.sfx) sfxUi(); });
   $('#flipChk').addEventListener('change', e => { S.flip = !!e.target.checked; saveCfg(); sfxUi(); });
   $('#watchChk').addEventListener('change', e => {
-    S.watch = !!e.target.checked;
-    if(S.watch && S.mode !== 'versus') S.mode = 'versus';
+    S.watch = !!e.target.checked;   // 单人/双人均可欣赏，不再强制双人
     saveCfg(); sfxUi(); renderMenu(); loadDancers(false);
   });
   $('#lowChk').addEventListener('change', e => {
@@ -3025,6 +3117,8 @@ async function init(){
   bindEvents();
   G.sceneT0 = ATT.t0 = performance.now();
   applyLowPerf();
+  if(isPortrait() && S.mode === 'versus') S.mode = 'solo';
+  document.body.classList.toggle('portrait', isPortrait());
   renderMenu();
   updateLayout();
   exposeDebug();
