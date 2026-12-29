@@ -563,6 +563,17 @@ body.wx-on .wxtip{display:block}
 #arenaFx{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:38}
 .anc{position:absolute;width:2px;height:2px;margin:-1px 0 0 -1px;visibility:hidden;pointer-events:none}
 .fx-freeze .charwrap,.fx-freeze .chargroup{animation-play-state:paused!important}
+/* ===== 增强特效（开关开启才生效，默认关） ===== */
+.hpbar.fxplus-ghost .ghost{background:#fff;opacity:.92;transition:transform .95s .45s ease-out}
+#koFx{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;pointer-events:none;
+  background:radial-gradient(ellipse 46% 40% at 50% 42%,transparent 0%,rgba(2,3,8,.55) 58%,rgba(0,0,0,.92) 100%)}
+#koFx.show{display:flex;animation:koDim 1.5s ease-out forwards}
+#koFx .ko{font-size:clamp(90px,22vw,240px);font-weight:1000;font-style:italic;letter-spacing:6px;color:#fff;
+  text-shadow:0 0 30px #ff3b2f,0 0 90px #ffcf3f,0 8px 0 #5a1400;animation:koZoom 1.5s cubic-bezier(.16,.9,.24,1) forwards}
+@keyframes koDim{0%{opacity:0}18%{opacity:1}78%{opacity:1}100%{opacity:0}}
+@keyframes koZoom{0%{transform:scale(3.2) rotate(-7deg);opacity:0}22%{transform:scale(1) rotate(-3deg);opacity:1}
+  30%{transform:scale(1.07) rotate(-3deg)}72%{transform:scale(1.02) rotate(-3deg);opacity:1}100%{transform:scale(1.12) rotate(-3deg);opacity:0}}
+.fxplus-slowmo .charwrap,.fxplus-slowmo .chargroup{animation-play-state:paused!important}
 .side.mv{z-index:6}
 .side.mv .charwrap{animation-duration:var(--mvDur,1.2s);animation-timing-function:cubic-bezier(.22,.8,.24,1);animation-fill-mode:both;will-change:transform}
 
@@ -752,6 +763,7 @@ body.wx-on .wxtip{display:block}
 </div>
 
 <div class="slashlayer" id="slashlayer"></div>
+<div id="koFx" aria-hidden="true"><div class="ko">K.O.</div></div>
 
 <!-- 开始 -->
 <div class="overlay" id="start">
@@ -789,6 +801,7 @@ body.wx-on .wxtip{display:block}
       <div class="chips" id="optChips">
         <div class="chip on" data-o="sound">音效</div>
         <div class="chip" data-o="flip">对面模式</div>
+        <div class="chip" data-o="fxplus">增强特效</div>
       </div>
     </div>
 
@@ -992,13 +1005,14 @@ const UNIT_TITLES = {
 const MAXHP = 500;
 const S = {
   playing:false, units:[1,2,3,4,5,6], dir:'mix', total:180, left:180,
-  sound:true, flip:false, pool:[], vocab:null, names:['玩家1','玩家2']
+  sound:true, flip:false, fxPlus:false, pool:[], vocab:null, names:['玩家1','玩家2']
 };
 const P = [
   {hp:MAXHP,combo:0,best:0,right:0,wrong:0,ult:0,ult2:0,errorStreak:0,q:null,visualQueue:[],visualSpecial:false,recent:[],el:{}},
   {hp:MAXHP,combo:0,best:0,right:0,wrong:0,ult:0,ult2:0,errorStreak:0,q:null,visualQueue:[],visualSpecial:false,recent:[],el:{}}
 ];
 const $ = s=>document.getElementById(s);
+try{ S.fxPlus = localStorage.getItem('wdb_fxplus_v1')==='1'; }catch(e){}
 P[0].el = {side:$('side0'),hp:$('hp0'),panel:$('panel0'),word:$('word0'),dir:$('dir0'),
            opts:$('opts0'),ct:$('ct0'),ur:$('ur0'),ur2:$('ur20'),cw:$('cw0'),cg:$('cg0'),call:$('mc0')};
 P[1].el = {side:$('side1'),hp:$('hp1'),panel:$('panel1'),word:$('word1'),dir:$('dir1'),
@@ -1957,6 +1971,88 @@ function shakeFighter(strong,pi){
   if(strong) side.classList.add('finishFlash');
   setTimeout(()=>side.classList.remove('impact','finishFlash'),300);
 }
+
+/* ===== 增强特效层（默认关；开启才叠加，关闭与原版完全一致） =====
+   震屏走既有 --fx-sh-x/y 只作用 .fighterbox；Canvas 特效层已挖洞避开答题面板；
+   顿帧只冻战斗演出时钟与角色动画，答题计时(tick)与输入不受影响。 */
+function sfxThump(big){
+  swp({type:'sine',f0:big?150:120,f1:34,dur:big?.42:.26,g:big?.3:.2});
+  nz({dur:big?.3:.16,type:'lowpass',f0:1100,f1:120,g:big?.2:.13});
+  nz({dur:.05,f0:5200,f1:2200,g:.06,q:1.6});
+}
+function fxPlusTrail(attacker,foe,big){
+  const A=chestPoint(attacker), B=chestPoint(foe);
+  const dir=attacker===0?1:-1;
+  FXE.addFx({dur:340,draw(ctx,u,now){
+    ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.lineCap='round';
+    for(let k=0;k<3;k++){
+      const lag=k*.16, uu=clamp01(u*1.25-lag); if(uu<=0) continue;
+      const ex=A.x+(B.x-A.x)*eOut(uu), ey=A.y+(B.y-A.y)*eOut(uu)-Math.sin(uu*Math.PI)*36;
+      const sx=A.x+(B.x-A.x)*eOut(clamp01(uu-.34)), sy=A.y+(B.y-A.y)*eOut(clamp01(uu-.34))-Math.sin(clamp01(uu-.34)*Math.PI)*36;
+      ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(ex,ey);
+      ctx.strokeStyle=k===0?'rgba(255,251,232,'+(.95*(1-u))+')':'rgba(255,180,80,'+(.5*(1-u))+')';
+      ctx.lineWidth=(big?13:9)-k*3.4; ctx.stroke();
+    }
+    ctx.restore();
+  }});
+}
+function fxPlusAura(attacker,combo){
+  if(combo<2) return;
+  const col=attacker===0?'255,80,60':'90,190,255';
+  const seeds=[]; for(let i=0;i<26;i++) seeds.push({a:rr(0,6.28),r:rr(.5,1),sp:rr(.6,1.4),sz:rr(2,4.5)});
+  FXE.addFx({dur:650,draw(ctx,u,now,W,H){
+    const C=chestPoint(attacker);
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    // 屏幕边缘泛光（Canvas 已挖洞，答题区不遮挡）
+    const g=ctx.createRadialGradient(W/2,H*.42,Math.min(W,H)*.32,W/2,H*.42,Math.max(W,H)*.72);
+    g.addColorStop(0,'rgba('+col+',0)'); g.addColorStop(1,'rgba('+col+','+(.34*Math.sin(Math.PI*u)*Math.min(1,combo/4)).toFixed(3)+')');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    // 角色气焰粒子上升
+    for(const sd of seeds){
+      const yy=C.y+70-((now*.14*sd.sp+sd.a*40)%170);
+      const xx=C.x+Math.cos(sd.a+now*.004)*64*sd.r;
+      ctx.beginPath(); ctx.arc(xx,yy,sd.sz*(1-u*.5),0,6.2832);
+      ctx.fillStyle='rgba('+col+','+(.75*(1-u)).toFixed(3)+')'; ctx.fill();
+    }
+    ctx.restore();
+  }});
+}
+function fxPlusHit(attacker,amt,cls){
+  if(!S.fxPlus) return;
+  const foe=1-attacker, big=cls==='ult'||amt>=20, combo=P[attacker].combo;
+  // 血条白色残影追赶（只改 ghost 样式，数值逻辑不变）
+  const bar=P[foe].el.hp;
+  bar.classList.add('fxplus-ghost');
+  clearTimeout(bar._fxgT); bar._fxgT=setTimeout(()=>bar.classList.remove('fxplus-ghost'),1600);
+  const fire=()=>{
+    if(!S.fxPlus) return;
+    FXE.freeze(big?80:55);                       // 顿帧 55/80ms
+    FXE.shake(big?8.5:4.6,big?240:150);           // 只震人物区
+    foeNudge(foe,(foe===1?1:-1)*(big?26:15),(foe===1?1:-1)*(big?8:4.5),big?460:340); // 击退
+    const gp=()=>chestPoint(foe);
+    fxSparks(gp,{count:(big?34:18)+combo*4,color:FXC.hot,color2:big?FXC.orange:FXC.gold,speed:big?340:250,dur:560});
+    fxRing(gp,{r0:12,r1:big?170:105,dur:big?520:380,width:big?8:5.5,color:big?FXC.orange:FXC.gold});
+    fxFlash(gp,{r:big?150:95,dur:190,color:FXC.hot});
+    fxSlash(gp,{r:big?105:76,rot:rr(-.7,.7),color:FXC.hot});
+    fxPlusTrail(attacker,foe,big);
+    fxPlusAura(attacker,combo);
+    sfxThump(big);
+  };
+  // 与招式视觉命中时刻对齐（答对后约170ms命中）；KO 时 endGame 已停 playing，仍要放
+  if(S.playing&&P[foe].hp>0) FXE.after(170,fire); else setTimeout(fire,170); // 致命一击走 setTimeout，避开 endGame 的 FXE.reset
+}
+function fxPlusKO(winner){
+  const ko=$('koFx'); if(!ko) return;
+  document.documentElement.classList.add('fxplus-slowmo');
+  ko.classList.remove('show'); void ko.offsetWidth; ko.classList.add('show');
+  FXE.shake(10,320);
+  sfxThump(true); setTimeout(()=>sfxBoom(),120);
+  setTimeout(()=>{
+    ko.classList.remove('show');
+    document.documentElement.classList.remove('fxplus-slowmo');
+  },1500);
+}
+
 /* ---- 基础伤害/受击 ---- */
 function applyDamage(pi,amt,cls){
   const t=1-pi;
@@ -1968,6 +2064,7 @@ function applyDamage(pi,amt,cls){
   P[t]._hurtT=setTimeout(()=>side.classList.remove('hurt'),370);
   P[t].qw=performance.now()+370;
   dmgText(t,'-'+Math.round(amt),cls||'hit');
+  fxPlusHit(pi,amt,cls);
   if(P[t].hp<=0) endGame(pi);
 }
 /* ==========================================================
@@ -2606,7 +2703,13 @@ function endGame(winner){
       note.textContent='已记入本机排行榜：'+names[winner]+' 第 '+(pos+1)+' 名 · 累计 '+ranked[pos].wins+' 胜';
     }else{ note.textContent='本局未能写入排行榜（浏览器本地存储不可用）'; }
   }
-  $('over').classList.remove('hide');
+  if(S.fxPlus&&winner!==-1&&P[1-winner].hp<=0){
+    S._koPending=true;
+    fxPlusKO(winner);
+    setTimeout(()=>{ S._koPending=false; $('over').classList.remove('hide'); },1500);
+  }else{
+    $('over').classList.remove('hide');
+  }
 }
 
 /* ==========================================================
@@ -2683,6 +2786,7 @@ function closeRank(){ $('rank').classList.add('hide'); }
 
 /* ---- 开局 ---- */
 function startGame(){
+  if(S._koPending) return;
   const i0=$('name0'), i1=$('name1');
   const n0=cleanName(i0?i0.value:'','玩家1'), n1=cleanName(i1?i1.value:'','玩家2');
   if(i0) i0.value=n0; if(i1) i1.value=n1;
@@ -2747,9 +2851,16 @@ function buildStartUI(){
     [...c.parentNode.children].forEach(x=>x.classList.remove('on'));
     c.classList.add('on'); S.total=+c.dataset.t;
   });
+  const fxChip=document.querySelector('[data-o="fxplus"]');
+  if(fxChip) fxChip.classList.toggle('on',!!S.fxPlus);
   $('optChips').addEventListener('click',e=>{
     const c=e.target.closest('.chip'); if(!c) return;
     if(c.dataset.o==='flip'){ S.flip=!S.flip; c.classList.toggle('on',S.flip); applyFlip(); }
+    else if(c.dataset.o==='fxplus'){
+      S.fxPlus=!S.fxPlus; c.classList.toggle('on',S.fxPlus);
+      try{ localStorage.setItem('wdb_fxplus_v1',S.fxPlus?'1':'0'); }catch(e){}
+      if(S.fxPlus) sfxThump(false);
+    }
     else { S.sound=!S.sound; c.classList.toggle('on',S.sound); }
   });
 }
