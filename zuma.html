@@ -116,6 +116,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
   overflow:hidden;word-break:break-word;
 }
 #spareLabel small{display:block;font-size:8.5px;color:#cbbe9d;font-weight:600;line-height:1}
+#spareOrb2{
+  width:24px;height:24px;border-radius:50%;flex:none;opacity:.82;
+  display:flex;align-items:center;justify-content:center;
+  font-size:8px;font-weight:900;color:#fff;text-align:center;line-height:1.05;padding:2px;
+  text-shadow:0 1px 2px rgba(0,0,0,.6);
+  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.95),#7fb3e8 44%,#2c4a7d);
+  box-shadow:inset -3px -4px 7px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.4);
+  overflow:hidden;word-break:break-word;
+}
 
 #legend{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding-top:0;flex:none}
 #legend span{
@@ -169,7 +178,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
   border-color:#1a3d28;color:#fff7e2;
   box-shadow:0 2px 0 #142f1f,inset 0 1px 0 rgba(255,255,255,.22);
 }
-.chip.locked{opacity:.55;background:#ebe2cf;color:#7b6c52;border-style:dashed;cursor:not-allowed}
 .chip .st{color:#e09b16;font-size:10px;letter-spacing:.5px}
 
 /* 关卡选择网格（每张地图3关） */
@@ -180,13 +188,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
   display:flex;flex-direction:column;align-items:center;gap:1px;
   box-shadow:0 2px 0 rgba(120,84,26,.16);transition:.12s;
 }
-.stage-card:hover:not(.locked){background:#fff3d6;border-color:#a67d35}
+.stage-card:hover{background:#fff3d6;border-color:#a67d35}
 .stage-card.on{
   background:linear-gradient(180deg,#3d7a55,#245136);
   border-color:#1a3d28;color:#fff8e4;
   box-shadow:0 3px 0 #132e1e,inset 0 1px 0 rgba(255,255,255,.22);
 }
-.stage-card.locked{opacity:.58;background:#e8dec8;color:#756448;border-style:dashed;cursor:not-allowed}
 .stage-card b{font-size:12px;line-height:1.15}
 .stage-card small{font-size:9.5px;opacity:.85;line-height:1.1}
 .stage-card .stars-mini{font-size:11px;color:#e5a100;letter-spacing:1px;line-height:1.1}
@@ -292,11 +299,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
           单词祖玛 · 9关秘境
         </h2>
         <div class="sub">
-          3张地图×3关递进解锁 · <b>11种祖玛道具</b> · 进度自动保存<br>
+          3张地图×3关<b>全部开放</b> · <b>11种祖玛道具</b> · 星级进度自动保存<br>
           已通关 <b id="progMenu">0/9</b> 关 · 历史最高 <b id="bestMenu">0</b> 分
         </div>
 
-        <div class="sec">🗺️ 选择地图（过关解锁）</div>
+        <div class="sec">🗺️ 选择地图（全部开放）</div>
         <div class="chips" id="mapChips"></div>
 
         <div class="sec">🏁 选择关卡（球数 / 球速 / 轨道长度逐关递增）</div>
@@ -322,7 +329,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
         <div class="sec">🔧 设置</div>
         <div class="toggles">
           <label><input type="checkbox" id="optSound" checked> 音效</label>
-          <label><input type="checkbox" id="optGuide" checked> 基础瞄准线</label>
+          <label><input type="checkbox" id="optGuide" checked> 瞄准辅助线（默认开）</label>
         </div>
 
         <div class="row">
@@ -343,7 +350,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
           🖱️ <b>鼠标</b>：移动瞄准，左键发射；<b>右键 / Space</b> 切换备用球。<br>
           📱 <b>触屏</b>：拖动瞄准，<b>松手发射</b>；拖到底部红区松手或双指取消；点炮台背部备用槽或右下「备用」按钮可交换。<br>
           🎯 <b>消除与连锁</b>：射中对应单词球消除；合拢时<b>同 Unit 颜色 ≥ 3 颗</b>自动连锁倍增加分！<br>
-          🎁 <b>道具获取</b>：① 轨道上带发光角标的<b>道具球</b>射中即触发（即使单词不同也触发且不记错词，同词再加精准分！）；② 每<b>连续答对 5 题</b>随机装填一颗道具炮球到炮台！<br>
+          🎁 <b>道具获取</b>：① 轨道上每出约 12 个球刷 1 颗带发光角标的<b>道具球</b>，射中即触发（即使单词不同也触发且不记错词，同词再加精准分！）；② 每<b>连续答对 5 题</b>随机装填一颗道具炮球到炮台！<br>
           ⌨️ <b>快捷键</b>：<code>Space</code> 交换，<code>P/Esc</code> 暂停，<code>M</code> 静音。
         </div>
         <div class="sec" style="margin-top:8px">✨ 道具图鉴（共 11 种）</div>
@@ -383,7 +390,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
       <div class="card">
         <h2 id="resTitle">🎉 过关成功！</h2>
         <div class="stars" id="resStars">★★★</div>
-        <div class="unlock-banner" id="resUnlock" hidden>🔓 已解锁下一关</div>
+        <div class="unlock-banner" id="resUnlock" hidden>✨ 可直接进入下一关</div>
         <div class="stats">
           <div>最终得分<b id="resScore">0</b></div>
           <div>最高连对<b id="resStreak">0</b></div>
@@ -407,7 +414,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
     <div id="tip">选择地图与关卡，点「开始」出发吧！</div>
     <button id="spareBtn" title="切换当前球与备用球（右键/空格）">
       <span id="spareOrb">?</span>
-      <span id="spareLabel">备用<small>右键/点击</small></span>
+      <span id="spareOrb2" title="下下颗预告">?</span>
+      <span id="spareLabel">备用·下下<small>右键/点击交换</small></span>
     </button>
   </div>
   <div id="legend"></div>
@@ -598,20 +606,23 @@ const STREAK_POOL = ["rainbow","bomb","freeze","pierce","colorclear","reverse","
 const MAP_NAMES = ["螺旋神庙", "蛇形峡谷", "双环秘境"];
 const LEVELS = [
   // Map 0: 螺旋神庙
-  { mapId:0, stage:0, code:"1-1", title:"初入神庙", total:20, baseSpeed:19, maxSpeed:27, rushSpeed:175, rushCount:7, pairChance:0.38, powerInterval:10.5 },
-  { mapId:0, stage:1, code:"1-2", title:"秘径回廊", total:28, baseSpeed:24, maxSpeed:35, rushSpeed:195, rushCount:8, pairChance:0.34, powerInterval:9.5 },
-  { mapId:0, stage:2, code:"1-3", title:"圣坛螺旋", total:36, baseSpeed:29, maxSpeed:43, rushSpeed:210, rushCount:9, pairChance:0.30, powerInterval:9.0 },
+  { mapId:0, stage:0, code:"1-1", title:"初入神庙", total:20, baseSpeed:18, maxSpeed:25, rushSpeed:175, rushCount:7, pairChance:0.38 },
+  { mapId:0, stage:1, code:"1-2", title:"秘径回廊", total:28, baseSpeed:21, maxSpeed:28, rushSpeed:195, rushCount:8, pairChance:0.34 },
+  { mapId:0, stage:2, code:"1-3", title:"圣坛螺旋", total:36, baseSpeed:24, maxSpeed:31, rushSpeed:210, rushCount:9, pairChance:0.30 },
   // Map 1: 蛇形峡谷
-  { mapId:1, stage:0, code:"2-1", title:"峡谷入口", total:24, baseSpeed:22, maxSpeed:32, rushSpeed:185, rushCount:8, pairChance:0.36, powerInterval:9.5 },
-  { mapId:1, stage:1, code:"2-2", title:"盘蛇古道", total:34, baseSpeed:27, maxSpeed:40, rushSpeed:205, rushCount:9, pairChance:0.32, powerInterval:9.0 },
-  { mapId:1, stage:2, code:"2-3", title:"深谷龙潭", total:44, baseSpeed:33, maxSpeed:48, rushSpeed:220, rushCount:10, pairChance:0.28, powerInterval:8.5 },
+  { mapId:1, stage:0, code:"2-1", title:"峡谷入口", total:24, baseSpeed:26, maxSpeed:33, rushSpeed:185, rushCount:8, pairChance:0.36 },
+  { mapId:1, stage:1, code:"2-2", title:"盘蛇古道", total:34, baseSpeed:29, maxSpeed:36, rushSpeed:205, rushCount:9, pairChance:0.32 },
+  { mapId:1, stage:2, code:"2-3", title:"深谷龙潭", total:44, baseSpeed:32, maxSpeed:39, rushSpeed:220, rushCount:10, pairChance:0.28 },
   // Map 2: 双环秘境
-  { mapId:2, stage:0, code:"3-1", title:"外环星台", total:26, baseSpeed:25, maxSpeed:36, rushSpeed:195, rushCount:8, pairChance:0.35, powerInterval:9.0 },
-  { mapId:2, stage:1, code:"3-2", title:"双环交错", total:36, baseSpeed:31, maxSpeed:45, rushSpeed:212, rushCount:9, pairChance:0.31, powerInterval:8.5 },
-  { mapId:2, stage:2, code:"3-3", title:"终极秘境", total:48, baseSpeed:37, maxSpeed:54, rushSpeed:228, rushCount:11, pairChance:0.28, powerInterval:8.0 }
+  { mapId:2, stage:0, code:"3-1", title:"外环星台", total:26, baseSpeed:34, maxSpeed:41, rushSpeed:195, rushCount:8, pairChance:0.35 },
+  { mapId:2, stage:1, code:"3-2", title:"双环交错", total:36, baseSpeed:37, maxSpeed:44, rushSpeed:212, rushCount:9, pairChance:0.31 },
+  { mapId:2, stage:2, code:"3-3", title:"终极秘境", total:48, baseSpeed:41, maxSpeed:48, rushSpeed:228, rushCount:11, pairChance:0.28 }
 ];
 const DIFF_MULT = { easy:0.82, normal:1.0, hard:1.18 };
 const levelAt = (m, s) => LEVELS[m * 3 + s];
+// 球速随关卡序号递增：1-1 ×0.95 起，每关 +0.02，3-3 ×1.11（再叠加难度倍率）
+const levelSpeedFactor = lv => 0.95 + (lv.mapId * 3 + lv.stage) * 0.02;
+const effBaseSpeed = lv => Math.round(lv.baseSpeed * levelSpeedFactor(lv));
 
 /* ==================== 常量与状态 ==================== */
 const $ = id => document.getElementById(id);
@@ -627,7 +638,7 @@ let state = "menu"; // menu | playing | paused | sucking | won | lost
 let balls = [], nextBallId = 1, spawned = 0, totalBalls = 20;
 let wordBag = [], upcomingWords = [], lastSpawnColor = 0, lastSpawnRun = 0;
 
-let cur = null, nxt = null, shot = null;
+let cur = null, nxt = null, nxt2 = null, shot = null; // cur 当前 / nxt 备用 / nxt2 下下颗预告
 let angle = -Math.PI / 2, targetIdx = -1;
 
 let score = 0, streak = 0, maxStreak = 0, maxChain = 0;
@@ -637,13 +648,11 @@ let pendingReward = null, rewardIdx = 0;
 // 道具激活状态
 let freezeTimer = 0, slowTimer = 0, reverseTimer = 0, laserTimer = 0, doubleTimer = 0, magnetTimer = 0;
 let shieldCount = 0;
-let powerSpawnTimer = 6.5;
 
 let suckTimer = 0, endDelayTimer = 0, rushRemaining = 0, gameTime = 0;
 let recoil = 0, muzzle = 0, shake = 0, swapAnim = 0;
 let particles = [], rings = [], floaters = [], arcs = [], lightning = [], motes = [];
 let sessionWrong = new Map(), lastTs = 0, animTime = 0;
-let unlockedJustNow = false;
 
 let touchAim = null, cancelArmed = false;
 const activePointers = new Set();
@@ -751,12 +760,13 @@ function catmullRom(cp, perSeg = 22) {
 function buildTrack(mapId, stageIdx = 0) {
   let raw = [];
   if (mapId === 0) {
+    // 螺旋约 3.75 / 4.25 / 4.75 圈（旧版 1.5~2.1 圈），轨道大幅加长提升容错
     const params = [
-      { mult: 3.05, rdx: 108, rdy: 134 },
-      { mult: 3.65, rdx: 122, rdy: 150 },
-      { mult: 4.18, rdx: 130, rdy: 160 }
+      { mult: 7.5, rdx: 165, rdy: 190 },
+      { mult: 8.5, rdx: 175, rdy: 198 },
+      { mult: 9.5, rdx: 185, rdy: 206 }
     ][stageIdx];
-    const steps = 420;
+    const steps = 900;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const th = -Math.PI + t * Math.PI * params.mult;
@@ -770,17 +780,20 @@ function buildTrack(mapId, stageIdx = 0) {
       { x:102, y:134 }, { x:260, y:126 }, { x:422, y:146 }, { x:464, y:242 },
       { x:458, y:410 }, { x:414, y:512 }, { x:290, y:526 }, { x:168, y:488 },
       { x:132, y:370 }, { x:144, y:248 }, { x:240, y:206 }, { x:358, y:214 },
-      { x:406, y:296 }
+      { x:406, y:296 },
+      { x:392, y:392 }, { x:318, y:452 }, { x:224, y:438 },
+      { x:176, y:366 }, { x:214, y:288 }, { x:300, y:250 }
     ];
-    const ncp = [15, 20, 25][stageIdx];
+    const ncp = [25, 28, 31][stageIdx]; // 蛇形轨道加长：旧 15/20/25 个控制点
     raw = catmullRom(cpFull.slice(0, ncp), 22);
   } else {
+    // 双环约 3.5 / 4.0 / 4.5 圈，轨道相应加长
     const params = [
-      { mult: 3.05, rdx: 108, rdy: 134 },
-      { mult: 3.65, rdx: 122, rdy: 148 },
-      { mult: 4.25, rdx: 134, rdy: 162 }
+      { mult: 7.05, rdx: 160, rdy: 188 },
+      { mult: 8.05, rdx: 172, rdy: 198 },
+      { mult: 9.05, rdx: 184, rdy: 208 }
     ][stageIdx];
-    const steps = 420;
+    const steps = 900;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const th = -Math.PI * 0.55 + t * Math.PI * params.mult;
@@ -969,21 +982,15 @@ function spawnOneBall(spawnS = 0) {
   if (cKey === lastSpawnColor) lastSpawnRun++; else { lastSpawnColor = cKey; lastSpawnRun = 1; }
   balls.unshift({ id: nextBallId++, s: spawnS, word: w, cKey, flash: 0, scale: 1, powerup: null });
   spawned++;
+  // 低频道具球：每出 12 个球，把刚出的这颗标为道具球（11 种随机，护盾满时不刷护盾）
+  if (spawned % 12 === 0) {
+    const pool = POWERUP_KEYS.filter(k => !(k === "shield" && shieldCount >= 2));
+    balls[0].powerup = pool[Math.floor(Math.random() * pool.length)];
+  }
 }
 
 function visibleBalls() { return balls.filter(b => b.s >= R * 0.55); }
 
-function spawnTrackPowerup() {
-  const activeCount = balls.filter(b => b.powerup).length;
-  if (activeCount >= 2) return;
-  const cands = balls.filter(b => b.s >= DIAM * 1.1 && !b.powerup);
-  if (!cands.length) return;
-  const target = cands[Math.floor(Math.random() * cands.length)];
-  const pool = POWERUP_KEYS.filter(k => !(k === "shield" && shieldCount >= 2));
-  target.powerup = pool[Math.floor(Math.random() * pool.length)];
-  const p = sampleTrack(target.s);
-  rings.push({ x: p.x, y: p.y, r: R * 0.7, maxR: R * 2.1, col: POWERUPS[target.powerup].col, life: 0.45, maxLife: 0.45 });
-}
 
 function pickStreakReward() {
   // 循序轮换确保玩家能体验到全部 11 种道具！
@@ -1066,6 +1073,13 @@ function ensureShots() {
   if (spawned >= totalBalls && balls.length === 0) return;
   if (!cur) cur = makeShot(nxt && !nxt.special ? nxt.word.en : null);
   if (!nxt) nxt = makeShot(cur && !cur.special ? cur.word.en : null);
+  if (!nxt2) nxt2 = makeShot(nxt && !nxt.special ? nxt.word.en : null);
+}
+// 校验整条发球队列（目标词已消失且不在待出队列时换球，防黑空/必然答对逻辑不变）
+function validateQueue() {
+  cur = validateShot(cur);
+  nxt = validateShot(nxt, cur && !cur.special ? cur.word.en : null);
+  nxt2 = validateShot(nxt2, nxt && !nxt.special ? nxt.word.en : null);
 }
 
 const dirOf = s => s && s.dir ? s.dir : (cfg.mode === "en2cn" ? "en2cn" : "cn2en");
@@ -1083,7 +1097,7 @@ function setupMenuPreview() {
   balls = []; nextBallId = 1; lastSpawnColor = 0; lastSpawnRun = 0;
   upcomingWords = []; spawned = 0; totalBalls = levelAt(cfg.mapId, cfg.stage).total;
   refillBag();
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 15; i++) {
     const w = drawNextTrackWord(), cKey = pickColorKey(w);
     if (cKey === lastSpawnColor) lastSpawnRun++; else { lastSpawnColor = cKey; lastSpawnRun = 1; }
     balls.push({
@@ -1093,6 +1107,7 @@ function setupMenuPreview() {
   }
   cur = { word: balls[5].word, dir: cfg.mode === "en2cn" ? "en2cn" : "cn2en", special: null };
   nxt = { word: balls[8].word, dir: cfg.mode === "en2cn" ? "en2cn" : "cn2en", special: null };
+  nxt2 = { word: balls[11].word, dir: cfg.mode === "en2cn" ? "en2cn" : "cn2en", special: null };
   initMotes();
   refreshSpareUI();
   renderMenuProgress();
@@ -1123,13 +1138,17 @@ function startGame() {
   balls = []; nextBallId = 1; lastSpawnColor = 0; lastSpawnRun = 0;
   spawned = 0; totalBalls = lv.total; rushRemaining = lv.rushCount;
   upcomingWords = [];
-  refillBag(); spawnOneBall();
+  refillBag();
+  // 开局铺 15 个球：链条一开始就成型，避免打几下消完等刷新（总数不足 15 时全铺）
+  const opening = Math.min(15, lv.total);
+  for (let i = 0; i < opening; i++) spawnOneBall((opening - 1 - i) * DIAM);
+  rushRemaining = 0; // 链条已铺好，不再冲刺推进
 
   score = 0; streak = 0; maxStreak = 0; maxChain = 0;
   right = 0; wrong = 0; pendingChain = 0; chainResetTimer = 0;
-  pendingReward = null; unlockedJustNow = false;
+  pendingReward = null;
   freezeTimer = 0; slowTimer = 0; reverseTimer = 0; laserTimer = 0; doubleTimer = 0; magnetTimer = 0;
-  shieldCount = 0; powerSpawnTimer = 5.5;
+  shieldCount = 0;
   suckTimer = 0; endDelayTimer = 0; gameTime = 0;
   shot = null; recoil = 0; muzzle = 0; shake = 0; swapAnim = 0;
   particles = []; rings = []; floaters = []; arcs = []; lightning = [];
@@ -1138,6 +1157,7 @@ function startGame() {
 
   cur = makeShot();
   nxt = makeShot(cur ? cur.word.en : null);
+  nxt2 = makeShot(nxt ? nxt.word.en : null);
   state = "playing";
   $("menu").hidden = true; $("result").hidden = true;
   $("pauseOverlay").hidden = true; $("help").hidden = true; $("wrongBook").hidden = true;
@@ -1151,7 +1171,6 @@ function endGame(win) {
   state = win ? "won" : "lost";
   const lv = levelAt(cfg.mapId, cfg.stage);
   const gIdx = cfg.mapId * 3 + cfg.stage;
-  unlockedJustNow = false;
 
   if (win) {
     const acc = right + wrong > 0 ? right / (right + wrong) : 1;
@@ -1164,10 +1183,7 @@ function endGame(win) {
     const st = wrong <= 2 ? 3 : wrong <= 5 ? 2 : 1;
     const prog = loadProgress();
     prog.stars[lv.code] = Math.max(prog.stars[lv.code] || 0, st);
-    if (gIdx < 8 && prog.unlocked <= gIdx) {
-      prog.unlocked = gIdx + 1;
-      unlockedJustNow = true;
-    }
+    prog.unlocked = 8; // 全部开放（字段保留兼容旧存档）
     saveProgress(prog);
   } else {
     sfx.lose();
@@ -1190,9 +1206,7 @@ function showResult() {
   if (win && gIdx < 8) {
     const nxtLv = LEVELS[gIdx + 1];
     ub.hidden = false;
-    ub.textContent = unlockedJustNow
-      ? `🔓 已解锁下一关：${MAP_NAMES[nxtLv.mapId]} ${nxtLv.code}「${nxtLv.title}」`
-      : `✨ 可直接进入下一关：${MAP_NAMES[nxtLv.mapId]} ${nxtLv.code}`;
+    ub.textContent = `✨ 可直接进入下一关：${MAP_NAMES[nxtLv.mapId]} ${nxtLv.code}「${nxtLv.title}」`;
     $("resNextBtn").hidden = false;
     $("resNextBtn").textContent = `▶ 下一关 ${nxtLv.code}`;
   } else if (win && gIdx === 8) {
@@ -1247,21 +1261,24 @@ function updateHud() {
 function updateModeToggleBtn() {
   $("modeToggleBtn").textContent = cfg.mode === "cn2en" ? "中→英" : (cfg.mode === "en2cn" ? "英→中" : "混合");
 }
-function refreshSpareUI() {
-  ensureShots();
-  const orb = $("spareOrb");
-  if (!nxt) { orb.textContent = "?"; return; }
-  const txt = shotBallLabel(nxt);
+function paintSpareOrb(orb, s) {
+  if (!s) { orb.textContent = "?"; return; }
+  const txt = shotBallLabel(s);
   orb.textContent = txt;
   orb.style.fontSize = txt.length > 7 ? "7.5px" : (txt.length > 4 ? "8.5px" : (txt.length > 2 ? "9.5px" : "12px"));
-  if (nxt.special && POWERUPS[nxt.special]) {
-    const pu = POWERUPS[nxt.special];
-    orb.style.background = nxt.special === "rainbow"
+  if (s.special && POWERUPS[s.special]) {
+    const pu = POWERUPS[s.special];
+    orb.style.background = s.special === "rainbow"
       ? "conic-gradient(#ff6b6b,#ffd43b,#51cf66,#4dabf7,#9775fa,#ff6b6b)"
       : `radial-gradient(circle at 30% 25%,#fff,${pu.col} 45%,${pu.bg})`;
   } else {
     orb.style.background = "radial-gradient(circle at 30% 25%,rgba(255,255,255,.95),#e86f92 46%,#7d1e3c)";
   }
+}
+function refreshSpareUI() {
+  ensureShots();
+  paintSpareOrb($("spareOrb"), nxt);   // 备用球
+  paintSpareOrb($("spareOrb2"), nxt2); // 下下颗预告
 }
 
 function renderMenuProgress() {
@@ -1273,24 +1290,21 @@ function renderMenuProgress() {
   // 地图选择
   const mc = $("mapChips");
   mc.innerHTML = [0, 1, 2].map(m => {
-    const firstUnlocked = prog.unlocked >= m * 3;
     let stCnt = 0;
     for (let s = 0; s < 3; s++) if ((prog.stars[levelAt(m, s).code] || 0) > 0) stCnt++;
-    const cls = `chip${cfg.mapId === m ? " on" : ""}${!firstUnlocked ? " locked" : ""}`;
-    return `<button class="${cls}" data-m="${m}">${!firstUnlocked ? "🔒 " : ""}${MAP_NAMES[m]} <span class="st">${stCnt}/3</span></button>`;
+    const cls = `chip${cfg.mapId === m ? " on" : ""}`;
+    return `<button class="${cls}" data-m="${m}">${MAP_NAMES[m]} <span class="st">${stCnt}/3</span></button>`;
   }).join("");
 
   // 关卡网格（当前地图的 3 关）
   const sg = $("stageGrid");
   sg.innerHTML = [0, 1, 2].map(s => {
     const lv = levelAt(cfg.mapId, s);
-    const gIdx = cfg.mapId * 3 + s;
-    const locked = gIdx > prog.unlocked;
     const stars = prog.stars[lv.code] || 0;
-    const starTxt = locked ? "🔒 未解锁" : (stars > 0 ? "★".repeat(stars) + "☆".repeat(3 - stars) : "☆☆☆");
-    return `<button class="stage-card${cfg.stage === s ? " on" : ""}${locked ? " locked" : ""}" data-s="${s}">
+    const starTxt = stars > 0 ? "★".repeat(stars) + "☆".repeat(3 - stars) : "☆☆☆";
+    return `<button class="stage-card${cfg.stage === s ? " on" : ""}" data-s="${s}">
       <b>${lv.code} ${lv.title}</b>
-      <small>${lv.total}球 · 速${lv.baseSpeed}</small>
+      <small>${lv.total}球 · 速${effBaseSpeed(lv)}</small>
       <span class="stars-mini">${starTxt}</span>
     </button>`;
   }).join("");
@@ -1316,6 +1330,7 @@ function toggleModeMidGame() {
   [...$("modeChips").children].forEach(b => b.classList.toggle("on", b.dataset.v === cfg.mode));
   if (cur && !cur.special) cur.dir = cfg.mode === "mixed" ? (Math.random() < 0.5 ? "cn2en" : "en2cn") : cfg.mode;
   if (nxt && !nxt.special) nxt.dir = cfg.mode === "mixed" ? (Math.random() < 0.5 ? "cn2en" : "en2cn") : cfg.mode;
+  if (nxt2 && !nxt2.special) nxt2.dir = cfg.mode === "mixed" ? (Math.random() < 0.5 ? "cn2en" : "en2cn") : cfg.mode;
   updateModeToggleBtn(); refreshSpareUI();
   setTip(cfg.mode === "cn2en" ? "🎯 已切换：看中文 → 射英文" : (cfg.mode === "en2cn" ? "🎯 已切换：看英文 → 射中文" : "🔀 已切换：混合模式"));
   sfx.click();
@@ -1336,9 +1351,8 @@ function togglePause() {
 /* ==================== 射击、道具特效与连锁物理 ==================== */
 function swapOrbs() {
   if (state !== "playing" || shot || !cur || !nxt) return;
-  [cur, nxt] = [nxt, cur];
-  cur = validateShot(cur);
-  nxt = validateShot(nxt, cur && !cur.special ? cur.word.en : null);
+  [cur, nxt] = [nxt, cur]; // 只交换当前与备用，下下颗预告不变
+  validateQueue();
   swapAnim = 0.24; refreshSpareUI(); sfx.swap();
 }
 
@@ -1534,7 +1548,8 @@ function checkStreakReward() {
 function finishAfterShot() {
   if (spawned >= totalBalls && balls.length === 0) { endGame(true); return; }
   cur = validateShot(nxt);
-  nxt = makeShot(cur && !cur.special ? cur.word.en : null);
+  nxt = validateShot(nxt2, cur && !cur.special ? cur.word.en : null);
+  nxt2 = makeShot(nxt && !nxt.special ? nxt.word.en : null);
   ensureShots();
   if (pendingReward && cur) {
     const p = POWERUPS[pendingReward];
@@ -1623,12 +1638,6 @@ function updatePhysics(dt) {
     if (b.scale < 1) b.scale = Math.min(1, b.scale + dt * 4.5);
   }
 
-  // 定期在轨道上刷新道具球
-  powerSpawnTimer -= dt;
-  if (powerSpawnTimer <= 0) {
-    spawnTrackPowerup();
-    powerSpawnTimer = lv.powerInterval * (0.85 + Math.random() * 0.3);
-  }
 
   // 从入口持续吐球（倒退期间暂不吐新球）；链上球少时放宽出球间距加速供球，
   // 新球落在入口后方保持正好一个球径间距，不与前球重叠
@@ -1639,7 +1648,7 @@ function updatePhysics(dt) {
   ensureShots();
 
   // 滚动速度计算（倒退 > 冻结 > 减速 > 正常冲刺/推进 > 终点缓冲）
-  let moveSpeed = (lv.baseSpeed + Math.min(1, gameTime / 90) * (lv.maxSpeed - lv.baseSpeed)) * diffM;
+  let moveSpeed = (lv.baseSpeed + Math.min(1, gameTime / 90) * (lv.maxSpeed - lv.baseSpeed)) * diffM * levelSpeedFactor(lv);
   if (rushRemaining > 0) {
     moveSpeed = lv.rushSpeed;
     if (balls.length >= rushRemaining || spawned >= totalBalls) rushRemaining = 0;
@@ -1647,7 +1656,7 @@ function updatePhysics(dt) {
   const headProg = balls.length ? balls[balls.length - 1].s / track.totalLength : 0;
   if (headProg > 0.84 && rushRemaining === 0) moveSpeed *= 0.86;
   // 链上球太少且还有球待出时加速推进供球，避免清得比出得快、轨道断供（球头接近终点时不加速）
-  if (balls.length < 6 && spawned < totalBalls && headProg < 0.72) moveSpeed = Math.max(moveSpeed, 95 * diffM);
+  if (balls.length < 6 && spawned < totalBalls && headProg < 0.72) moveSpeed = Math.max(moveSpeed, 95 * diffM * levelSpeedFactor(lv));
   if (slowTimer > 0) moveSpeed *= 0.4;
   if (freezeTimer > 0) moveSpeed = 0;
   if (reverseTimer > 0) moveSpeed = -95;
@@ -1688,8 +1697,7 @@ function updatePhysics(dt) {
         burst(cp.x, cp.y, balls[i].cKey, sameColor ? 10 : 4);
         if (checkColorChainAt(i)) {
           if (spawned >= totalBalls && balls.length === 0) { endGame(true); return; }
-          cur = validateShot(cur);
-          nxt = validateShot(nxt, cur && !cur.special ? cur.word.en : null);
+          validateQueue();
           refreshSpareUI(); updateHud();
           break;
         }
@@ -1759,7 +1767,7 @@ function updatePhysics(dt) {
       floater(track.end.x, track.end.y - 26, `🛡️ 护盾抵挡！击退倒退`, "#98f5b1", 18);
       setTip(`🛡️ 护盾生效！挡下入洞危机，清除 ${delCnt} 颗球并强力倒退（剩 ${shieldCount} 层护盾）！`);
       if (spawned >= totalBalls && balls.length === 0) { endGame(true); return; }
-      cur = validateShot(cur); nxt = validateShot(nxt, cur && !cur.special ? cur.word.en : null);
+      validateQueue();
       refreshSpareUI();
     } else {
       state = "sucking"; suckTimer = 0.72; shot = null; shake = 7; sfx.bad();
@@ -1770,12 +1778,15 @@ function updatePhysics(dt) {
   targetIdx = computeAimTarget();
 
   if (cur && !cur.special && !balls.some(b => b.word.en === cur.word.en) && !upcomingWords.some(w => w.en === cur.word.en)) {
-    cur = validateShot(cur); refreshSpareUI();
+    validateQueue(); refreshSpareUI();
   }
   ensureShots();
   const vis = visibleBalls();
   if (vis.length >= 2 && cur && nxt && !cur.special && !nxt.special && cur.word.en === nxt.word.en) {
     nxt = makeShot(cur.word.en); refreshSpareUI();
+  }
+  if (vis.length >= 3 && nxt && nxt2 && !nxt.special && !nxt2.special && nxt.word.en === nxt2.word.en) {
+    nxt2 = makeShot(nxt.word.en); refreshSpareUI();
   }
   updateHud();
 }
@@ -2041,6 +2052,14 @@ function drawTurret() {
     const sx = CX - Math.cos(angle) * SPARE_LOCAL_DIST, sy = CY - Math.sin(angle) * SPARE_LOCAL_DIST;
     drawGlassSphere(sx, sy, 15.5, ORB_PALETTE, null, shotBallLabel(nxt), { special: nxt.special });
   }
+  if (nxt2) { // 下下颗预告：备用球后方小一号
+    const qx = CX - Math.cos(angle) * (SPARE_LOCAL_DIST + 33), qy = CY - Math.sin(angle) * (SPARE_LOCAL_DIST + 33);
+    ctx.save();
+    ctx.fillStyle = "rgba(18,22,18,.66)"; ctx.beginPath(); ctx.arc(qx, qy, 13.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(240,198,108,.65)"; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.restore();
+    drawGlassSphere(qx, qy, 11, ORB_PALETTE, null, shotBallLabel(nxt2), { special: nxt2.special });
+  }
   if (cur && !shot) {
     let bx = CX + Math.cos(angle) * (30 - recoil * 0.6), by = CY + Math.sin(angle) * (30 - recoil * 0.6);
     if (swapAnim > 0) {
@@ -2284,21 +2303,17 @@ document.addEventListener("keydown", e => {
 $("mapChips").addEventListener("click", e => {
   const btn = e.target.closest(".chip"); if (!btn) return;
   const m = +btn.dataset.m, prog = loadProgress();
-  if (prog.unlocked < m * 3) { sfx.bad(); setTip(`🔒 请先通关前一张地图解锁「${MAP_NAMES[m]}」！`); return; }
   cfg.mapId = m;
-  // 自动选中该地图下最新可玩关卡
+  // 全部开放：自动选中该地图下第一个未通关关卡（都通关则选第 1 关）
   let pickS = 0;
-  for (let s = 2; s >= 0; s--) if (m * 3 + s <= prog.unlocked && (prog.stars[levelAt(m, s).code] || 0) === 0) { pickS = s; break; }
+  for (let s = 0; s < 3; s++) if ((prog.stars[levelAt(m, s).code] || 0) === 0) { pickS = s; break; }
   cfg.stage = pickS;
-  if (m * 3 + cfg.stage > prog.unlocked) cfg.stage = 0;
   setupMenuPreview(); sfx.click();
 });
 
 $("stageGrid").addEventListener("click", e => {
   const btn = e.target.closest(".stage-card"); if (!btn) return;
-  const s = +btn.dataset.s, gIdx = cfg.mapId * 3 + s, prog = loadProgress();
-  if (gIdx > prog.unlocked) { sfx.bad(); setTip("🔒 请先通关前一关即可解锁！"); return; }
-  cfg.stage = s;
+  cfg.stage = +btn.dataset.s; // 全部开放，无锁
   setupMenuPreview(); sfx.click();
 });
 
