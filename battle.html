@@ -574,6 +574,48 @@ body.wx-on .wxtip{display:block}
 @keyframes koZoom{0%{transform:scale(3.2) rotate(-7deg);opacity:0}22%{transform:scale(1) rotate(-3deg);opacity:1}
   30%{transform:scale(1.07) rotate(-3deg)}72%{transform:scale(1.02) rotate(-3deg);opacity:1}100%{transform:scale(1.12) rotate(-3deg);opacity:0}}
 .fxplus-slowmo .charwrap,.fxplus-slowmo .chargroup{animation-play-state:paused!important}
+/* ===== 骨骼动画原型（仅增强特效开启时替换立绘，关闭原样退回） =====
+   同一张立绘切成 头/躯干/双臂/腿 五层，羽化遮罩重叠防断裂，
+   各层以关节为 transform-origin 旋转；纯 transform 合成层，老机器友好。 */
+.skel{position:relative;height:100%;max-height:min(48vh,360px);aspect-ratio:var(--sk-ar,.65);
+  filter:drop-shadow(0 12px 20px #000c);will-change:transform}
+.p2 .skel{transform:scaleX(-1)}
+.sk-part{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat;
+  will-change:transform;pointer-events:none}
+.sk-legs{transform-origin:50% 96%;animation:skLegs 2.6s ease-in-out infinite}
+.sk-torso{transform-origin:50% 58%;animation:skTorso 2.6s ease-in-out infinite}
+.sk-head{transform-origin:50% 30%;animation:skHead 2.6s ease-in-out infinite}
+.sk-armN{animation:skArmN 2.6s ease-in-out infinite}
+.sk-armF{animation:skArmF 2.6s ease-in-out infinite}
+@keyframes skLegs{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.992)}}
+@keyframes skTorso{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-.9%) rotate(.7deg)}}
+@keyframes skHead{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.1%) rotate(-1.6deg)}}
+@keyframes skArmN{0%,100%{transform:rotate(0)}50%{transform:rotate(-4.5deg)}}
+@keyframes skArmF{0%,100%{transform:rotate(0)}50%{transform:rotate(3.5deg)}}
+/* 攻击：前摇蓄势 → 挥臂扭腰 → 后摇回正（与招式启动对齐） */
+.side.sk-atk .sk-armN{animation:skAtkArm .58s cubic-bezier(.2,.8,.25,1)}
+.side.sk-atk .sk-torso{animation:skAtkTorso .58s cubic-bezier(.2,.8,.25,1)}
+.side.sk-atk .sk-head{animation:skAtkHead .58s cubic-bezier(.2,.8,.25,1)}
+.side.sk-atk .sk-legs{animation:skAtkLegs .58s cubic-bezier(.2,.8,.25,1)}
+@keyframes skAtkArm{0%{transform:rotate(0)}22%{transform:rotate(16deg)}48%{transform:rotate(-42deg)}72%{transform:rotate(-30deg)}100%{transform:rotate(0)}}
+@keyframes skAtkTorso{0%{transform:none}22%{transform:translateY(1.2%) rotate(-5deg) scaleY(.97)}48%{transform:translateY(-1%) rotate(7deg)}100%{transform:none}}
+@keyframes skAtkHead{0%{transform:none}22%{transform:rotate(4deg)}48%{transform:rotate(-7deg)}100%{transform:none}}
+@keyframes skAtkLegs{0%{transform:scaleY(1)}22%{transform:scaleY(.94)}48%{transform:scaleY(1.015)}100%{transform:scaleY(1)}}
+/* 蓄力（必杀）：下蹲压低 + 躯干后仰蓄势 */
+.side.sk-charge .sk-legs{animation:skChargeLegs .62s ease-in-out}
+.side.sk-charge .sk-torso{animation:skChargeTorso .62s ease-in-out}
+.side.sk-charge .sk-armN{animation:skChargeArm .62s ease-in-out}
+@keyframes skChargeLegs{0%,100%{transform:scaleY(1)}45%{transform:scaleY(.9)}}
+@keyframes skChargeTorso{0%,100%{transform:none}45%{transform:translateY(2.4%) rotate(-6deg) scaleY(.96)}}
+@keyframes skChargeArm{0%,100%{transform:rotate(0)}45%{transform:rotate(24deg)}}
+/* 受击后仰（复用既有 .hurt 时序 370ms） */
+.side.hurt .sk-torso{animation:skHurtTorso .37s ease-out}
+.side.hurt .sk-head{animation:skHurtHead .37s ease-out}
+.side.hurt .sk-armN{animation:skHurtArm .37s ease-out}
+@keyframes skHurtTorso{0%{transform:none}30%{transform:translateY(.8%) rotate(-8deg)}100%{transform:none}}
+@keyframes skHurtHead{0%{transform:none}30%{transform:translateY(-1%) rotate(-11deg)}100%{transform:none}}
+@keyframes skHurtArm{0%{transform:rotate(0)}30%{transform:rotate(20deg)}100%{transform:rotate(0)}}
+
 .side.mv{z-index:6}
 .side.mv .charwrap{animation-duration:var(--mvDur,1.2s);animation-timing-function:cubic-bezier(.22,.8,.24,1);animation-fill-mode:both;will-change:transform}
 
@@ -2130,6 +2172,7 @@ function runFightVisual(pi,job){
       side.classList.add('mv','mv-'+job.move);
     }
   };
+  skelPose(pi,special?'sk-charge':'sk-atk',special?640:600);
   let dur=1500;
   try{ dur=def.run(c)||1500; }catch(e){ dur=1200; }
   at(dur,()=>{
@@ -2859,7 +2902,7 @@ function buildStartUI(){
     else if(c.dataset.o==='fxplus'){
       S.fxPlus=!S.fxPlus; c.classList.toggle('on',S.fxPlus);
       try{ localStorage.setItem('wdb_fxplus_v1',S.fxPlus?'1':'0'); }catch(e){}
-      if(S.fxPlus) sfxThump(false);
+      [0,1].forEach(i=>skelSync(i)); if(S.fxPlus) sfxThump(false);
     }
     else { S.sound=!S.sound; c.classList.toggle('on',S.sound); }
   });
@@ -2951,10 +2994,61 @@ function setStrangeFrame(frame){
 [['cg0','SPIDER-MAN',0],['cg1','DOCTOR STRANGE',1]].forEach(([id,label,index])=>{
   const img=document.createElement('img');img.className='char artChar';img.alt=label;img.decoding='async';img.src=FIGHTER_ART[index];img.dataset.pose='-1';$(id).replaceChildren(img);
 });
+
+/* ===== 骨骼动画原型（增强特效开启才启用；关闭隐藏骨骼层、立绘原样） =====
+   切片坐标为立绘百分比；躯干层在双臂位置挖羽化洞，避免手臂旋转时露出重影。 */
+const SKEL_CFG=[
+ {ar:.647,neck:26,hip:52,headO:'52% 24%',
+  armN:{clip:'polygon(2% 12%,34% 16%,40% 30%,30% 46%,8% 44%,3% 28%)',origin:'31% 27%',hole:'18% 30%',hr:'17%'},
+  armF:{clip:'polygon(58% 30%,92% 34%,94% 46%,66% 47%,57% 40%)',origin:'63% 34%',hole:'78% 40%',hr:'15%'}},
+ {ar:.727,neck:22,hip:48,headO:'47% 20%',
+  armN:{clip:'polygon(58% 4%,98% 4%,97% 34%,70% 38%,58% 26%)',origin:'66% 27%',hole:'82% 18%',hr:'19%'},
+  armF:{clip:'polygon(0% 14%,34% 16%,36% 40%,8% 42%,0% 34%)',origin:'30% 30%',hole:'16% 28%',hr:'17%'}}
+];
+function buildSkel(pi){
+  const cg=P[pi].el.cg, cfg=SKEL_CFG[pi], src=FIGHTER_ART[pi];
+  const wrap=document.createElement('div'); wrap.className='skel'; wrap.style.display='none';
+  wrap.style.setProperty('--sk-ar',cfg.ar);
+  const mk=(cls,css)=>{const d=document.createElement('div');d.className='sk-part '+cls;
+    d.style.backgroundImage='url('+src+')'; d.style.cssText+=css; wrap.appendChild(d); return d;};
+  const band=(a,b)=>'mask-image:linear-gradient(to bottom,transparent '+a+'%,#000 '+(a+6)+'%,#000 '+(b-6)+'%,transparent '+b+'%);'+
+    '-webkit-mask-image:linear-gradient(to bottom,transparent '+a+'%,#000 '+(a+6)+'%,#000 '+(b-6)+'%,transparent '+b+'%);';
+  // 远臂（躯干之后）
+  mk('sk-armF','clip-path:'+cfg.armF.clip+';transform-origin:'+cfg.armF.origin+';');
+  // 腿：髋部以下，顶部羽化与躯干重叠
+  mk('sk-legs','mask-image:linear-gradient(to bottom,transparent '+(cfg.hip-7)+'%,#000 '+(cfg.hip+3)+'%);'+
+    '-webkit-mask-image:linear-gradient(to bottom,transparent '+(cfg.hip-7)+'%,#000 '+(cfg.hip+3)+'%);');
+  // 躯干：颈-髋带 + 双臂羽化挖洞（mask 交集）
+  const hole=c=> 'radial-gradient(circle at '+c.hole+',transparent '+c.hr+',#000 calc('+c.hr+' + 7%))';
+  const torsoMask='linear-gradient(to bottom,transparent '+(cfg.neck-5)+'%,#000 '+(cfg.neck+3)+'%,#000 '+(cfg.hip-4)+'%,transparent '+(cfg.hip+5)+'%),'+hole(cfg.armN)+','+hole(cfg.armF);
+  mk('sk-torso','mask-image:'+torsoMask+';-webkit-mask-image:'+torsoMask+';'+
+    'mask-composite:intersect;-webkit-mask-composite:source-in;');
+  // 头：颈部以上，底部羽化
+  const head=mk('sk-head','mask-image:linear-gradient(to bottom,#000 '+(cfg.neck-2)+'%,transparent '+(cfg.neck+6)+'%);'+
+    '-webkit-mask-image:linear-gradient(to bottom,#000 '+(cfg.neck-2)+'%,transparent '+(cfg.neck+6)+'%);');
+  head.style.transformOrigin=cfg.headO;
+  // 近臂（最上层）
+  mk('sk-armN','clip-path:'+cfg.armN.clip+';transform-origin:'+cfg.armN.origin+';');
+  cg.appendChild(wrap); P[pi].el.skel=wrap;
+}
+function skelSync(pi){
+  const p=P[pi]; if(!p.el.skel) return;
+  const img=p.el.cg.querySelector('img');
+  p.el.skel.style.display=S.fxPlus?'':'none';
+  if(img) img.style.display=S.fxPlus?'none':'';
+}
+function skelPose(pi,cls,ms){
+  if(!S.fxPlus) return;
+  const side=P[pi].el.side;
+  side.classList.remove(cls); void side.offsetWidth; side.classList.add(cls);
+  clearTimeout(P[pi]['_sk_'+cls]);
+  P[pi]['_sk_'+cls]=setTimeout(()=>side.classList.remove(cls),ms);
+}
 P.forEach((p,i)=>{
   const a=document.createElement('i'); a.className='anc'; a.setAttribute('aria-hidden','true');
   p.el.cg.appendChild(a); p.el.anc=a;
 });
+[0,1].forEach(i=>{ buildSkel(i); skelSync(i); });
 FXE.init();
 [0,1].forEach(i=>setAnch(i,ANCH_TABLE[i][-1].fx,ANCH_TABLE[i][-1].fy));
 window.addEventListener('resize',()=>{ [0,1].forEach(i=>placeAnchors(i)); },{passive:true});
