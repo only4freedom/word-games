@@ -213,7 +213,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
         <div class="help">
           鼠标 <b>鼠标</b>：移动瞄准，左键发射；<b>右键 / 空格</b> 交换备用泡；<code>← →</code> 微调角度，<code>↑/回车</code> 发射。<br>
           触屏 <b>触屏</b>：按住拖动瞄准，<b>松手发射</b>；拖到底部红区松手或双指点击可取消。<br>
-          小龙 <b>小龙摇杆</b>：炮台两侧的小龙各守一根摇杆，按住摇杆左右拖动可精细微调角度。<br>
+          小龙 <b>小龙摇杆</b>：炮台两侧的小龙各守一根摇杆，左摇杆点按往左1度、右摇杆点按往右1度，长按连续微调，拖动也可瞄准。<br>
           OK <b>一发一词</b>：射中词义对应的泡泡，只消除射中的那一个（不连锁、不掉落）。<br>
           ★ <b>波次</b>：每轮把泡泡打到剩 10 个或更少，顶部降下新一波；打满 8 轮获胜，每波 +200 分。<br>
           X <b>射错</b>：泡泡粘在落点变成障碍，并记入错词本；每 8~10 发（随难度）顶部整体下压一格，压过红线即失败。<br>
@@ -505,7 +505,9 @@ let sessionWrong = new Map();
 let particles = [], rings = [], floaters = [], motes = [], flashes = [];
 let recoil = 0, muzzle = 0, shake = 0, swapAnim = 0, pressAnim = 0, comboPop = 0;
 let bgCanvas = null, bgTheme = -1, animTime = 0, lastTs = 0;
-let touchAim = null, cancelArmed = false, leverHold = 0, leverDrag = null;
+let touchAim = null, cancelArmed = false, leverHold = 0, leverDrag = null, leverTap = null;
+const LEVER_STEP = Math.PI / 180; // 摇杆点按一度
+function leverStep(dir) { angle = clampAngle(angle + dir * LEVER_STEP); }
 const activePointers = new Set();
 let hoverBubble = null, aimTarget = null;
 
@@ -1102,7 +1104,7 @@ function drawLever(dir) {
   }
   // 提示小箭头
   ctx.font = "800 10px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "rgba(220,230,255,.75)";
-  ctx.fillText("◀ 摇杆 ▶", lp.x, lp.y + 34);
+  ctx.fillText(dir < 0 ? "◀ 1°" : "1° ▶", lp.x, lp.y + 34);
   return { kx, ky };
 }
 function drawDragon(dir, lever) {
@@ -1499,8 +1501,11 @@ function step(ts) {
   if (comboPop > 0) comboPop = Math.max(0, comboPop - dt * 4);
   if (waveBanner > 0) waveBanner -= dt;
 
-  if (state === "playing" && !shot && cur) {
-    if (leverHold && !paused) angle = clampAngle(angle + leverHold * dt * 1.25);
+  if (state === "playing" && !shot && cur && leverTap && !leverDrag) {
+    const now = performance.now();
+    if (now - leverTap.t0 > 350) { // 长按连续微调：每50ms一度（20度/秒）
+      while (now - leverTap.last >= 50) { leverStep(leverTap.dir); leverTap.last += 50; }
+    }
   }
   if (state === "playing" && shot) {
     const sub = 8, sdt = dt / sub;
@@ -1547,6 +1552,9 @@ function leverHit(p) { for (const dir of [-1, 1]) { const lp = leverPos(dir); if
 cv.addEventListener("pointermove", e => {
   const p = pointerPos(e); pointerCached = p;
   if (state !== "playing") return;
+  if (leverTap && e.pointerId === leverTap.id && !leverDrag && Math.abs(p.x - leverTap.startX) > 14) {
+    leverDrag = { id: e.pointerId, dir: leverTap.dir, startX: p.x, startAngle: angle }; // 拖动瞄准保持
+  }
   if (leverDrag && e.pointerId === leverDrag.id) { e.preventDefault(); angle = clampAngle(leverDrag.startAngle + (p.x - leverDrag.startX) * 0.0065); return; }
   if (e.pointerType === "mouse") { if (!shot) aimAt(p); return; }
   if (touchAim && e.pointerId === touchAim.id) { e.preventDefault(); angle = clampAngle(touchAim.startAngle + (p.x - touchAim.startX) * 0.0058); cancelArmed = p.y >= H - 46; }
@@ -1555,13 +1563,13 @@ cv.addEventListener("pointerdown", e => {
   e.preventDefault(); ensureAC();
   if (state !== "playing") return;
   activePointers.add(e.pointerId);
-  if (activePointers.size >= 2) { touchAim = null; leverDrag = null; leverHold = 0; cancelArmed = false; setTip("已取消瞄准"); return; }
+  if (activePointers.size >= 2) { touchAim = null; leverDrag = null; leverTap = null; leverHold = 0; cancelArmed = false; setTip("已取消瞄准"); return; }
   const p = pointerPos(e);
   if (e.button === 2) return;
   if (!shot) {
     if (Math.hypot(p.x - SPARE.x, p.y - SPARE.y) < SPARE.r + 16) { swap(); return; }
     const ld = leverHit(p);
-    if (ld) { leverDrag = { id: e.pointerId, dir: ld, startX: p.x, startAngle: angle }; leverHold = 0; try { cv.setPointerCapture(e.pointerId); } catch {} return; }
+    if (ld) { leverStep(ld); leverHold = ld; leverTap = { id: e.pointerId, dir: ld, startX: p.x, t0: performance.now(), last: performance.now() + 350 }; try { cv.setPointerCapture(e.pointerId); } catch {} return; }
   }
   if (e.pointerType === "mouse") { aimAt(p); fire(); return; }
   touchAim = { id: e.pointerId, startX: p.x, startAngle: angle }; cancelArmed = p.y >= H - 46;
@@ -1569,6 +1577,7 @@ cv.addEventListener("pointerdown", e => {
 }, { passive: false });
 function endPointer(e, cancelled) {
   activePointers.delete(e.pointerId); leverHold = 0;
+  if (leverTap && e.pointerId === leverTap.id) leverTap = null;
   if (leverDrag && e.pointerId === leverDrag.id) { leverDrag = null; return; }
   if (e.pointerType === "mouse") return;
   if (touchAim && e.pointerId === touchAim.id) {
@@ -1692,7 +1701,7 @@ function checkOrientation() {
   $("rotateOverlay").hidden = !blocked;
   if (blocked) {
     // 取消进行中的瞄准，避免恢复时误发；游戏中则自动暂停（飞行中的泡泡一并冻结）
-    touchAim = null; leverDrag = null; leverHold = 0; cancelArmed = false; activePointers.clear();
+    touchAim = null; leverDrag = null; leverTap = null; leverHold = 0; cancelArmed = false; activePointers.clear();
     if (state === "playing") { orientationAutoPaused = true; state = "paused"; releaseWakeLock(); setPauseIcon(); }
   } else {
     layout(); initMotes();
