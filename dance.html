@@ -157,6 +157,13 @@ input{font-family:inherit}
 .start-btn.solo:active{box-shadow:0 2px 0 #251a7c,0 5px 12px rgba(95,95,255,.3)}
 .start-btn svg{width:17px;height:17px;fill:#fff;flex:none;position:relative;z-index:1}
 .start-btn span{position:relative;z-index:1}
+.start-btn:disabled{cursor:wait;filter:grayscale(.45) brightness(.72);box-shadow:0 3px 0 rgba(0,0,0,.55),0 6px 14px rgba(0,0,0,.35)}
+.start-btn:disabled::after{animation:none}
+.start-btn:disabled:active{transform:none}
+/* 低配模式：只关昂贵滤镜/动画，布局与玩法不变（分辨率/限帧/粒子由 JS 控制） */
+body.low-perf .sheet,body.low-perf .overlay{-webkit-backdrop-filter:none;backdrop-filter:none}
+body.low-perf .title .t-a,body.low-perf .title .t-b,body.low-perf .fb-main,body.low-perf .res-title,body.low-perf #cdText{filter:none}
+body.low-perf .start-btn::after,body.low-perf .fs-overlay::before,body.low-perf .eq i{animation:none}
 .start-note{margin-top:7px;text-align:center;font-size:9px;line-height:1.5;color:#7e88ab;font-weight:600;letter-spacing:.1px}
 
 /* ============================== 游戏界面 ============================== */
@@ -635,15 +642,16 @@ input{font-family:inherit}
           <label class="switch"><input type="checkbox" id="sfxChk" checked><i></i><span>音效</span></label>
           <label class="switch" id="flipWrap"><input type="checkbox" id="flipChk"><i></i><span>右侧面板倒置<small>P2 · 面对面玩</small></span></label>
           <label class="switch"><input type="checkbox" id="watchChk"><i></i><span>欣赏模式<small>自动答题 · 双人自跳</small></span></label>
+          <label class="switch"><input type="checkbox" id="lowChk"><i></i><span>低配模式<small>老电脑更流畅</small></span></label>
         </div>
 
-        <button class="start-btn" id="startBtn" type="button">
+        <button class="start-btn" id="startBtn" type="button" disabled>
           <svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg>
-          <span id="startTxt">开始双人对战</span>
+          <span id="startTxt">舞者加载中…</span>
         </button>
         <div class="start-note" id="startNote">看中文拼单词 · 拼完自动判定 · 答对立刻跟着歌起舞，连续答对连续跳，拼错就停下</div>
-        <div class="start-note" id="danceStatus" style="opacity:.85">舞者模型后台加载中…可先开始游戏</div>
-        <button class="start-btn hidden" id="danceRetry" type="button" style="margin-top:8px"><span>重试加载舞者</span></button>
+        <div class="start-note" id="danceStatus" style="opacity:.85">舞者与音乐加载中…加载完成才能开始</div>
+        <button class="start-btn hidden" id="danceRetry" type="button" style="margin-top:8px"><span>重试加载</span></button>
       </div>
     </div>
   </div>
@@ -909,14 +917,14 @@ const SINGLES = WORDS.filter(w => w.single);
    选择本地歌曲时，对局时长改为歌曲播放时长。
    ============================================================ */
 const K_CFG='wdt_cfg_v1', K_BEST='wdt_best_v1';
-const DEF_CFG = { mode:'versus', flip:false, sfx:true, watch:false, names:['玩家1','玩家2'], units:[1,2,3,4,5,6], musicVol:0.78 };
+const DEF_CFG = { mode:'versus', flip:false, sfx:true, watch:false, lowPerf:false, names:['玩家1','玩家2'], units:[1,2,3,4,5,6], musicVol:0.78 };
 function loadCfg(){
   const c = Object.assign({}, DEF_CFG, { names: DEF_CFG.names.slice(), units: DEF_CFG.units.slice() });
   try{
     const o = JSON.parse(localStorage.getItem(K_CFG) || 'null');
     if (o && typeof o === 'object') {
       if (o.mode === 'versus' || o.mode === 'solo') c.mode = o.mode;
-      c.flip = !!o.flip; c.sfx = o.sfx !== false; c.watch = !!o.watch;
+      c.flip = !!o.flip; c.sfx = o.sfx !== false; c.watch = !!o.watch; c.lowPerf = !!o.lowPerf;
       if (Array.isArray(o.names)) { c.names[0] = String(o.names[0]||'').slice(0,6); c.names[1] = String(o.names[1]||'').slice(0,6); }
       if (Array.isArray(o.units)) {
         const us = []; for (const u of o.units) { const n = +u; if (n >= 1 && n <= 6 && us.indexOf(n) < 0) us.push(n); }
@@ -1067,9 +1075,64 @@ function sfxFinish(win){
 /* ---------- 固定伴奏：恋愛サーキュレーション（off vocal）内嵌 MP3 ---------- */
 const SONG_NAME = '恋愛サーキュレーション（off vocal）';
 const SONG_DUR = 254.707;          // 秒；开播后以音频元数据为准
-let audioEl = null, SONG_URL = null;   // 歌曲为独立文件 assets/dance-song.m4a，边下边播
-
+let audioEl = null, SONG_URL = null;   // 歌曲为独立文件 assets/dance-song.m4a
+/* 音乐加载门控：预载到可流畅播放（canplaythrough 或已缓冲足够）才允许开始，避免进去没音乐。
+   预载的 Audio 元素开局时直接复用，不重复下载。 */
+let MUSIC_PRELOAD = null;
+const MUSIC_LOAD = { state:'idle', pct:-1, timer:0 };   // idle|loading|ready|failed
 function prepareSong(){ if(!SONG_URL) SONG_URL = 'assets/dance-song.m4a'; }
+function musicBufferedEnd(a){
+  try{
+    let end = 0;
+    for(let i = 0; i < a.buffered.length; i++) end = Math.max(end, a.buffered.end(i));
+    return end;
+  }catch(e){ return 0; }
+}
+function setMusicReady(){
+  if(MUSIC_LOAD.state === 'ready') return;
+  MUSIC_LOAD.state = 'ready'; MUSIC_LOAD.pct = 100;
+  clearTimeout(MUSIC_LOAD.timer);
+  if(typeof updateStartGate === 'function') updateStartGate();
+}
+function setMusicFailed(){
+  if(MUSIC_LOAD.state === 'ready') return;
+  MUSIC_LOAD.state = 'failed';
+  clearTimeout(MUSIC_LOAD.timer);
+  if(typeof updateStartGate === 'function') updateStartGate();
+}
+function checkMusicBuffered(){
+  const a = MUSIC_PRELOAD; if(!a || MUSIC_LOAD.state === 'ready') return;
+  const dur = (isFinite(a.duration) && a.duration > 1) ? a.duration : SONG_DUR;
+  const end = musicBufferedEnd(a);
+  MUSIC_LOAD.pct = dur > 0 ? Math.max(0, Math.min(100, Math.floor(end / dur * 100))) : -1;
+  // 整首基本下完，或已缓冲 20 秒以上（2MB 的 m4a 后续边下边播足够），即算就绪
+  if(a.readyState >= 4 || end >= dur - 0.5 || end >= 20) setMusicReady();
+  else if(typeof updateStartGate === 'function') updateStartGate();
+}
+function loadMusicGate(force){
+  prepareSong();
+  if(MUSIC_LOAD.state === 'ready') return;
+  if(MUSIC_LOAD.state === 'loading' && !force) return;
+  MUSIC_LOAD.state = 'loading'; MUSIC_LOAD.pct = -1;
+  clearTimeout(MUSIC_LOAD.timer);
+  // 不无限等：60 秒还没缓冲够就判失败，菜单出重试按钮
+  MUSIC_LOAD.timer = setTimeout(() => { checkMusicBuffered(); if(MUSIC_LOAD.state !== 'ready') setMusicFailed(); }, 60000);
+  if(!MUSIC_PRELOAD){
+    const a = new Audio();
+    a.preload = 'auto'; a.loop = false;
+    MUSIC_PRELOAD = a;
+    a.addEventListener('loadedmetadata', checkMusicBuffered);
+    a.addEventListener('progress', checkMusicBuffered);
+    a.addEventListener('canplay', checkMusicBuffered);
+    a.addEventListener('canplaythrough', setMusicReady);
+    a.addEventListener('error', setMusicFailed);
+    a.src = SONG_URL;   // 设 src 即开始预载
+  } else {
+    try{ MUSIC_PRELOAD.load(); }catch(e){}   // 重试时重新加载
+  }
+  checkMusicBuffered();
+  if(typeof updateStartGate === 'function') updateStartGate();
+}
 /* 音乐音量（游戏内滑块调节，0~1，持久化在 S.musicVol） */
 function musicVolNow(){
   const v = (typeof S !== 'undefined' && S && typeof S.musicVol === 'number') ? S.musicVol : 0.78;
@@ -1078,7 +1141,12 @@ function musicVolNow(){
 function applyMusicVolume(){ if(audioEl){ try{ audioEl.volume = musicVolNow(); }catch(e){} } }
 function stopAudioEl(){
   if(audioEl){
-    try{ audioEl.onended = null; audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load && audioEl.load(); }catch(e){}
+    if(audioEl === MUSIC_PRELOAD){
+      // 预载元素保留 src 与已缓冲数据，下局直接复用
+      try{ audioEl.onended = null; audioEl.pause(); audioEl.currentTime = 0; }catch(e){}
+    } else {
+      try{ audioEl.onended = null; audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load && audioEl.load(); }catch(e){}
+    }
     audioEl = null;
   }
 }
@@ -1088,12 +1156,13 @@ function startMusicPlayback(){
   stopMusicAll(); prepareSong();
   if(!SONG_URL || !AU.ctx) return Promise.resolve();
   try{
-    const a = new Audio(); a.src = SONG_URL; a.preload = 'auto'; a.loop = false; a.volume = musicVolNow();
+    const a = MUSIC_PRELOAD || new Audio();
+    if(!a.src) a.src = SONG_URL;
+    a.preload = 'auto'; a.loop = false; a.volume = musicVolNow();
+    try{ a.currentTime = 0; }catch(e){}
     audioEl = a;
-    a.addEventListener('ended', onSongEnded);
-    a.addEventListener('loadedmetadata', () => {
-      if(isFinite(a.duration) && a.duration > 1 && G.view === 'playing') G.duration = a.duration;
-    });
+    a.onended = onSongEnded;   // 预载元素会被复用，用 onended 避免重复绑定
+    if(isFinite(a.duration) && a.duration > 1) G.duration = a.duration;
     const p = a.play();
     if(p && p.then) p.then(() => {
       // 歌曲真正开始出声后再对齐时钟，避免解码耗时占用歌曲时长
@@ -1138,13 +1207,15 @@ function themeFor(i){ return G.mode === 'solo' ? TS : (i === 0 ? T1 : T2); }
 
 /* ---------- 粒子与舞台文字特效 ---------- */
 const FX = { parts:[], rings:[], max:560 };
+function isLowPerf(){ return !!(typeof S !== 'undefined' && S && S.lowPerf); }
+function fxCount(n){ return isLowPerf() ? Math.max(1, Math.ceil(n * 0.35)) : n; }
 const AMB = [];
 for(let i=0;i<40;i++) AMB.push({ x:(i*0.618033 + i*0.137) % 1, y:(i*0.754877 + i*0.31) % 1, r:0.7 + ((i*0.37) % 1)*1.8, ph:i*1.71, sp:0.5 + ((i*0.29) % 1)*1.1 });
 const STFX = [];   // 舞台上的大号判定文字（PERFECT / X / FREESTYLE…）
 
 function spawnBurst(x, y, o){
   o = o || {};
-  const n = o.count || 18, cols = o.colors || ['#ffd447','#ff4d6d','#7fd4ff','#ffffff'];
+  const n = fxCount(o.count || 18), cols = o.colors || ['#ffd447','#ff4d6d','#7fd4ff','#ffffff'];
   const power = o.power == null ? 1 : o.power, spread = o.spread == null ? 150 * power : o.spread, up = o.up == null ? 170 * power : o.up, size = o.size || 1;
   for(let i=0;i<n;i++){
     const ang = rnd(-Math.PI * 0.92, -Math.PI * 0.08), sp = rnd(0.25, 1) * spread + 30 * power, life = rnd(0.6, 1.3) * (o.life || 1);
@@ -1156,6 +1227,7 @@ function spawnBurst(x, y, o){
   while(FX.parts.length > FX.max) FX.parts.shift();
 }
 function spawnConfetti(n, w, yTop){
+  n = fxCount(n);
   const cols = ['#ffd447','#ff4d6d','#7fd4ff','#b388ff','#6bffb0','#ffffff','#ff9f4d'];
   for(let i=0;i<n;i++){
     const life = rnd(2.2, 4.2);
@@ -1177,7 +1249,7 @@ function drawRings(c){
     const rr = r.r0 + (r.r1 - r.r0) * e;
     c.save(); c.translate(r.x, r.y); c.scale(1, r.squash);
     c.globalAlpha = a * 0.85; c.strokeStyle = r.col; c.lineWidth = Math.max(0.6, r.w * (1 - u * 0.7));
-    c.shadowColor = r.col; c.shadowBlur = 14;
+    c.shadowColor = r.col; c.shadowBlur = isLowPerf() ? 0 : 14;
     c.beginPath(); c.arc(0, 0, rr, 0, 6.2832); c.stroke();
     c.globalAlpha = a * 0.45; c.strokeStyle = r.col2; c.lineWidth = Math.max(0.5, r.w * 0.55 * (1 - u));
     c.beginPath(); c.arc(0, 0, rr * 0.78, 0, 6.2832); c.stroke();
@@ -1214,7 +1286,7 @@ function drawParticles(c){
     if(p.shape === 'spark'){
       // 四角星芒
       c.globalCompositeOperation = 'lighter';
-      c.shadowColor = p.col; c.shadowBlur = 10;
+      c.shadowColor = p.col; c.shadowBlur = isLowPerf() ? 0 : 10;
       const r = p.w * 1.35 * sc, inr = r * 0.2;
       c.beginPath(); c.moveTo(0, -r); c.quadraticCurveTo(inr, -inr, r, 0); c.quadraticCurveTo(inr, inr, 0, r);
       c.quadraticCurveTo(-inr, inr, -r, 0); c.quadraticCurveTo(-inr, -inr, 0, -r); c.closePath(); c.fill();
@@ -1222,13 +1294,13 @@ function drawParticles(c){
     } else if(p.shape === 'note'){
       // 发光音符
       c.globalCompositeOperation = 'lighter';
-      c.shadowColor = p.col; c.shadowBlur = 9;
+      c.shadowColor = p.col; c.shadowBlur = isLowPerf() ? 0 : 9;
       const r = p.w * 0.52 * sc;
       c.strokeStyle = p.col; c.lineWidth = Math.max(1.2, r * 0.34); c.lineCap = 'round';
       c.beginPath(); c.ellipse(-r * 0.5, r * 0.8, r * 0.68, r * 0.5, -0.45, 0, 6.2832); c.fill();
       c.beginPath(); c.moveTo(r * 0.06, r * 0.7); c.lineTo(r * 0.06, -r * 1.2); c.quadraticCurveTo(r * 0.5, -r * 1.0, r * 1.0, -r * 0.35); c.stroke();
     } else {
-      if(p.shape !== 'rect'){ c.shadowColor = p.col; c.shadowBlur = 7; }
+      if(p.shape !== 'rect'){ c.shadowColor = p.col; c.shadowBlur = isLowPerf() ? 0 : 7; }
       if(p.shape === 'circle'){ c.beginPath(); c.arc(0, 0, p.w * 0.42 * sc, 0, 6.2832); c.fill(); }
       else if(p.shape === 'star'){ starPath(c, 0, 0, p.w * 1.05 * sc, p.w * 0.48 * sc, 5, -Math.PI / 2); c.fill(); }
       else c.fillRect(-p.w * sc / 2, -p.h * sc / 2, p.w * sc, p.h * sc);
@@ -1294,40 +1366,82 @@ function danceState(pl, t){
 function isDancing(pl, t){ return !!danceState(pl, t); }
 
 const GL_CANVAS = $('#stage3d');
-function dancerKeysForMode(){ return S.mode === 'solo' ? ['teto'] : ['len', 'miku']; }
-function setDanceStatus(txt, showRetry){
-  const el = $('#danceStatus'); if(el) el.textContent = txt;
-  const btn = $('#danceRetry'); if(btn) btn.classList.toggle('hidden', !showRetry);
-}
-async function loadDancers(){
-  // 只加载当前模式用到的模型（双人：镜音レン + 初音ミク；单人：重音テト），切换模式时再补载
-  // 界面先行：模型/贴图后台并行加载，失败给重试，不卡菜单、不挡开始游戏
-  if(DANCE_LOADING) return;
-  const keys = dancerKeysForMode();
+/* 当前模式所需舞者：欣赏模式强制双人；单人只需重音テト；双人需镜音レン+初音ミク */
+function dancerKeysForMode(){ return (S.watch || S.mode !== 'solo') ? ['len', 'miku'] : ['teto']; }
+let DANCE_TEX = { loaded:0, total:0 };
+let DANCE_FAILED_KEYS = [];
+let DANCE_PENDING = false;
+function dancersMissing(keys){
   const D3 = window.Dance3D;
-  if(!D3 || !window.MMD_ASSETS){ DANCE_FAIL = 'Dance3D bundle missing'; setDanceStatus('舞者加载失败，可先开始游戏（无3D舞者）', true); return; }
-  if(DANCE_READY){
-    const missing = keys.filter(k => !(D3.state.models && D3.state.models[k]));
-    if(!missing.length){ setDanceStatus('舞者已就绪 ✓', false); return; }
+  return (keys || dancerKeysForMode()).filter(k => !(D3 && D3.state.models && D3.state.models[k]));
+}
+function dancersReady(){ return dancersMissing().length === 0; }
+function dancersFailed(){ return !DANCE_LOADING && dancersMissing().some(k => DANCE_FAILED_KEYS.indexOf(k) >= 0); }
+function musicReady(){ return MUSIC_LOAD.state === 'ready'; }
+function canStartGame(){ return dancersReady() && musicReady(); }
+/* 开始按钮门控：舞者（当前模式所需）+ 音乐都就绪才可点；未就绪显示进度，失败显示重试 */
+function updateStartGate(){
+  const btn = $('#startBtn'), txt = $('#startTxt'), st = $('#danceStatus'), retry = $('#danceRetry');
+  if(!btn || !txt) return;
+  const dReady = dancersReady(), mReady = musicReady();
+  const dFail = dancersFailed(), mFail = MUSIC_LOAD.state === 'failed';
+  const vs = S.mode === 'versus';
+  btn.disabled = !(dReady && mReady);
+  if(dReady && mReady){
+    txt.textContent = S.watch ? '开始欣赏' : (vs ? '开始双人对战' : '开始单人练习');
+    if(st) st.textContent = '舞者与音乐已就绪 ✓';
+  } else if(dFail || mFail){
+    txt.textContent = '加载失败，请重试';
+    if(st) st.textContent = (dFail && mFail) ? '舞者与音乐都加载失败，检查网络后重试'
+      : dFail ? '舞者加载失败（网络较慢？），点下方重试'
+      : '音乐加载失败或超时，点下方重试';
+  } else if(!dReady){
+    txt.textContent = DANCE_TEX.total > 0
+      ? '舞者加载中…贴图 ' + DANCE_TEX.loaded + '/' + DANCE_TEX.total
+      : '舞者加载中…';
+    if(st) st.textContent = '舞者加载中' + (DANCE_TEX.total > 0 ? '（贴图 ' + DANCE_TEX.loaded + '/' + DANCE_TEX.total + '）' : '')
+      + ' · 音乐' + (mReady ? '已就绪' : '加载中' + (MUSIC_LOAD.pct >= 0 ? ' ' + MUSIC_LOAD.pct + '%' : '')) + ' · 加载完成才能开始';
+  } else {
+    txt.textContent = '音乐加载中…' + (MUSIC_LOAD.pct >= 0 ? ' ' + MUSIC_LOAD.pct + '%' : '');
+    if(st) st.textContent = '舞者已就绪 · 音乐加载中' + (MUSIC_LOAD.pct >= 0 ? ' ' + MUSIC_LOAD.pct + '%' : '') + ' · 加载完成才能开始';
   }
-  DANCE_LOADING = true;
-  setDanceStatus('舞者模型后台加载中…可先开始游戏', false);
+  if(retry) retry.classList.toggle('hidden', !(dFail || mFail));
+}
+async function loadDancers(force){
+  // 只加载当前模式用到的模型（双人/欣赏：镜音レン + 初音ミク；单人：重音テト），切换模式时再补载。
+  // 未就绪时开始按钮禁用（见 updateStartGate），避免进去只有答题、无人物无音乐。
+  if(DANCE_LOADING){ DANCE_PENDING = true; updateStartGate(); return; }
+  const keys = dancerKeysForMode();
+  const missing = dancersMissing(keys);
+  if(!missing.length){ DANCE_READY = true; updateStartGate(); return; }
+  if(!force && missing.every(k => DANCE_FAILED_KEYS.indexOf(k) >= 0)){ updateStartGate(); return; }
+  const D3 = window.Dance3D;
+  if(!D3 || !window.MMD_ASSETS){
+    DANCE_FAIL = 'Dance3D bundle missing'; DANCE_FAILED_KEYS = missing.slice(); updateStartGate(); return;
+  }
+  DANCE_LOADING = true; DANCE_PENDING = false;
+  DANCE_FAILED_KEYS = DANCE_FAILED_KEYS.filter(k => missing.indexOf(k) < 0);
+  DANCE_TEX = { loaded:0, total:0 };
+  if(D3.setLowPerf) D3.setLowPerf(isLowPerf());
+  updateStartGate();
   try{
     await D3.init(window.MMD_ASSETS, GL_CANVAS, keys, (loaded, total) => {
-      if(total > 0) setDanceStatus('舞者贴图加载中 ' + loaded + '/' + total + '…可先开始游戏', false);
+      if(total > 0){ DANCE_TEX = { loaded, total }; updateStartGate(); }
     });
-    const have = keys.filter(k => D3.state.models && D3.state.models[k]);
-    if(!have.length) throw new Error(D3.state.failed || '3D init failed');
+    const still = dancersMissing(keys);
+    if(still.length) throw new Error(D3.state.failed || '3D init failed');
     DANCE_READY = true; DANCE_FAIL = '';
-    setDanceStatus(have.length < keys.length ? '部分舞者已就绪，另一个加载失败' : '舞者已就绪 ✓', have.length < keys.length);
     renderScene(performance.now());
   }catch(e){
     DANCE_FAIL = String((e && (e.message || e)) || e);
+    DANCE_FAILED_KEYS = dancersMissing(keys);
     if(!window.Dance3D || !window.Dance3D.state || !window.Dance3D.state.ready) DANCE_READY = false;
-    setDanceStatus('舞者加载失败（网络较慢？）可先开始游戏，或重试', true);
     try{ console.warn('dancers load failed', e); }catch(_){}
   }
   DANCE_LOADING = false;
+  updateStartGate();
+  // 加载期间切了模式：新模式所需模型还没齐就接着补载（失败过的等用户点重试，不自动死循环）
+  if(DANCE_PENDING){ DANCE_PENDING = false; loadDancers(false); }
 }
 
 /* 把舞者列表交给 3D 层：直接渲染到舞台上的透明 WebGL 画布（位于背景层与前景特效层之间） */
@@ -1339,7 +1453,7 @@ function drawDancers3D(L, sceneH, specs){
       gl._sw = VIEW.w; gl._sh = sceneH;
       gl.style.width = VIEW.w + 'px'; gl.style.height = sceneH + 'px';
     }
-    const dprCap = (window.Dance3D.state && window.Dance3D.state.mobile) ? 1.25 : 1.5;
+    const dprCap = isLowPerf() ? 0.7 : ((window.Dance3D.state && window.Dance3D.state.mobile) ? 1.25 : 1.5);
     return window.Dance3D.draw({
       sw: L.sw, sceneH: sceneH, dpr: Math.min(dprCap, VIEW.dpr || 1), sc: 1, sx: 0.52, sz: 0.42, t: 0,
       list: specs
@@ -1358,7 +1472,7 @@ function drawDancerGround(c, d){
   gg.addColorStop(0, hexA(th.key, 0.32 + 0.28 * aura)); gg.addColorStop(0.6, hexA(th.key, 0.1 + 0.1 * aura)); gg.addColorStop(1, hexA(th.key, 0));
   c.fillStyle = gg; c.beginPath(); c.arc(0, 0, R0 * 1.55, 0, 6.2832); c.fill();
   c.strokeStyle = hexA(d.fs ? '#ffd447' : th.light, 0.35 + 0.45 * aura + 0.15 * pulse); c.lineWidth = 2.6 + 2.4 * aura;
-  c.shadowColor = d.fs ? '#ffd447' : th.key; c.shadowBlur = 10;
+  c.shadowColor = d.fs ? '#ffd447' : th.key; c.shadowBlur = isLowPerf() ? 0 : 10;
   c.beginPath(); c.arc(0, 0, R0, 0, 6.2832); c.stroke();
   c.restore();
   const sh = clamp01(1 - jump / 80);
@@ -2048,6 +2162,15 @@ let _toastT = 0;
 /* 触屏/手机识别 + 自适应画质（帧率不足时逐级降低舞台画布分辨率；DOM 文字不受影响） */
 const IS_MOBILE = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 const VIEW_Q = { q:1 };
+/* 低配模式开关（默认关，玩家自己选，持久化在 S.lowPerf）：关滤镜动画 + 降分辨率 + 限30帧 + 减粒子 */
+function applyLowPerf(){
+  document.body.classList.toggle('low-perf', isLowPerf());
+  FX.max = isLowPerf() ? 180 : 560;
+  if(FX.parts.length > FX.max) FX.parts.length = FX.max;
+  if(window.Dance3D && window.Dance3D.setLowPerf) window.Dance3D.setLowPerf(isLowPerf());
+  const c = $('#lowChk'); if(c) c.checked = isLowPerf();
+  resizeCanvas();
+}
 
 function toast(msg, ms){
   const el = $('#toast'); if(!el) return;
@@ -2072,8 +2195,13 @@ function resizeCanvas(){
   const w = Math.max(1, wrapEl.clientWidth || window.innerWidth || 1), h = Math.max(1, wrapEl.clientHeight || window.innerHeight || 1);
   A.w = w; A.h = h; VIEW.w = w; VIEW.h = h;
   // 手机首屏按 1.25 倍（而非 devicePixelRatio 3 封顶 2 倍）绘制舞台画布：少 60% 以上像素，帧率明显更稳
-  const base = Math.min(IS_MOBILE ? 1.25 : 2, window.devicePixelRatio || 1);
-  VIEW.dpr = Math.max(IS_MOBILE ? 0.8 : 0.75, Math.min(2, base * VIEW_Q.q));
+  // 低配模式：渲染分辨率降到约 0.7 倍且 devicePixelRatio 封顶 1
+  if(isLowPerf()){
+    VIEW.dpr = Math.min(1, Math.max(0.6, (window.devicePixelRatio || 1) * 0.7));
+  } else {
+    const base = Math.min(IS_MOBILE ? 1.25 : 2, window.devicePixelRatio || 1);
+    VIEW.dpr = Math.max(IS_MOBILE ? 0.8 : 0.75, Math.min(2, base * VIEW_Q.q));
+  }
   CV.width = Math.round(w * VIEW.dpr); CV.height = Math.round(h * VIEW.dpr);
   CVF.width = CV.width; CVF.height = CV.height;
 }
@@ -2439,7 +2567,7 @@ function updateStageFx(){
       burstAtPlayer(pl, 5, 0.62);
     }
     // 手部星芒 / 音符：跟着 3D 模型手腕的投影位置交替飘出
-    const per = Math.floor(G.clock / 0.085);
+    const per = Math.floor(G.clock / (isLowPerf() ? 0.17 : 0.085));
     if(pl._fxTick !== per){
       pl._fxTick = per;
       const w = (per % 2) ? pos.wr : pos.wl;
@@ -2500,6 +2628,7 @@ function askEndPractice(){
   );
 }
 function startGame(){
+  if(!canStartGame()){ updateStartGate(); toast('舞者或音乐还没加载完成，加载完才能开始'); return; }
   S.names[0] = (S.names[0] || '').trim().slice(0, 6) || '玩家1';
   S.names[1] = (S.names[1] || '').trim().slice(0, 6) || '玩家2';
   saveCfg();
@@ -2647,9 +2776,9 @@ function renderMenu(){
   $('#namesRow').classList.toggle('hidden', !vs);
   $('#practiceNote').classList.toggle('hidden', vs);
   $('#flipWrap').classList.toggle('hidden', !vs);
-  $('#sfxChk').checked = !!S.sfx; $('#flipChk').checked = !!S.flip; $('#watchChk').checked = !!S.watch;
-  $('#startTxt').textContent = S.watch ? '开始欣赏' : (vs ? '开始双人对战' : '开始单人练习');
+  $('#sfxChk').checked = !!S.sfx; $('#flipChk').checked = !!S.flip; $('#watchChk').checked = !!S.watch; $('#lowChk').checked = !!S.lowPerf;
   $('#startBtn').classList.toggle('solo', !vs);
+  updateStartGate();
   $('#startNote').textContent = S.watch
     ? '欣赏模式 · 双人自动拼词答题、连击照涨、跟着整首歌跳到底 · 游戏中点「欣赏中 ✕」随时恢复手动'
     : vs
@@ -2681,6 +2810,7 @@ function openHelp(){
     '<div class="ru"><span class="n">4</span><div><b>得分与模式：</b>答对 +100，连击每多一题再 +5（封顶 +50）。双人左右分屏各拼各的互不影响，单人练习含短语题、可随时结束结算。开始页可选 <b>U1–U6 单元</b>（可多选，只抽中这些单元的单词）；游戏中右上角滑块可调<b>音乐音量</b>。伴奏固定为《恋愛サーキュレーション（off vocal）》，整首约 4 分 15 秒，歌曲播完自动结算。</div></div>' +
     '<div class="ru"><span class="n">5</span><div><b>操作：</b>触屏直接点字母块与退格；<b>单人练习可直接用键盘打字</b>——按 <span class="k">A–Z</span> 拼写、<span class="k">Backspace</span> 退格（接外接键盘更快，中文输入法开着也能打）；<span class="k">Esc</span> 暂停或继续（双人模式也可按 <span class="k">P</span> 暂停，单人模式 P 是普通字母）；电脑端请横屏全屏游玩。</div></div>' +
     '<div class="ru"><span class="n">6</span><div><b>欣赏模式：</b>开始页打开开关即双人自动拼词答题，不用动手，舞者连跳整首歌、分数连击照涨；游戏中点顶部「欣赏中 ✕」随时关掉恢复手动。</div></div>' +
+    '<div class="ru"><span class="n">7</span><div><b>低配模式与加载：</b>老电脑卡顿可打开开始页的<b>低配模式</b>（降分辨率、限 30 帧、减特效，默认关闭）。舞者和音乐没加载完时开始按钮不可点，加载失败可点重试。</div></div>' +
     '</div><div class="btn-row"><button class="pbtn primary" type="button" data-act="close">知道了，开跳</button></div>';
   openModal(html, { close:closeModal, cancel:closeModal });
 }
@@ -2688,12 +2818,15 @@ function openHelp(){
 /* ---------- 帧循环 ---------- */
 function frame(now){
   requestAnimationFrame(frame);
+  // 低配模式限 30 帧：跳过中间帧（时钟读歌曲时间，答题/自动答题不受影响）
+  if(isLowPerf() && G._lastFrameAt && now - G._lastFrameAt < 1000 / 30 - 1) return;
+  G._lastFrameAt = now;
   const rawDt = Math.max(0, (now - (G.lastTs || now)) / 1000);
   const dt = Math.min(0.05, rawDt); G.lastTs = now;
   if(G.view !== 'paused') G.danceT = (G.danceT || 0) + dt;
   // 自适应画质：连续样本里大多数帧超过 33ms 就降一档舞台分辨率；回头很流畅时再升回（带冷却防抖）
   if(G.qCool > 0) G.qCool -= dt;
-  else if(G.view === 'playing' || G.view === 'countdown' || G.view === 'menu'){
+  else if(!isLowPerf() && (G.view === 'playing' || G.view === 'countdown' || G.view === 'menu')){
     if(!document.hidden && rawDt > 0.0005 && rawDt < 0.5){
       G.qN = (G.qN || 0) + 1; if(rawDt > 1 / 30) G.qSlow = (G.qSlow || 0) + 1;
     }
@@ -2769,12 +2902,20 @@ function bindEvents(){
   $('#flipChk').addEventListener('change', e => { S.flip = !!e.target.checked; saveCfg(); sfxUi(); });
   $('#watchChk').addEventListener('change', e => {
     S.watch = !!e.target.checked;
-    if(S.watch && S.mode !== 'versus'){ S.mode = 'versus'; loadDancers(); }
-    saveCfg(); sfxUi(); renderMenu();
+    if(S.watch && S.mode !== 'versus') S.mode = 'versus';
+    saveCfg(); sfxUi(); renderMenu(); loadDancers(false);
+  });
+  $('#lowChk').addEventListener('change', e => {
+    S.lowPerf = !!e.target.checked;
+    saveCfg(); applyLowPerf(); updateLayout(); sfxUi();
+    toast(S.lowPerf ? '低配模式已开启：降分辨率、限30帧、减特效' : '低配模式已关闭');
   });
   $('#watchBtn').addEventListener('click', () => { setWatch(false); toast('欣赏模式已关闭，恢复手动答题'); sfxUi(); });
   $('#helpBtn').addEventListener('click', () => { sfxUi(); openHelp(); });
-  $('#startBtn').addEventListener('click', () => { ensureAudio(); sfxUiOk(); startGame(); });
+  $('#startBtn').addEventListener('click', () => {
+    if(!canStartGame()){ updateStartGate(); toast('舞者或音乐还没加载完成'); return; }
+    ensureAudio(); sfxUiOk(); startGame();
+  });
   $('#pauseBtn').addEventListener('click', () => { if(G.view === 'playing') pauseGame('manual'); });
   $('#pause').addEventListener('click', e => {
     const b = e.target.closest('[data-pact]'); if(!b) return; const act = b.dataset.pact;
@@ -2858,6 +2999,7 @@ function exposeDebug(){
         view:G.view, mode:G.mode, watch:!!G.watch, clock:+G.clock.toFixed(2), stageW:G.stageW, stageH:G.stageH, visW:G.visW,
         duration:G.duration === Infinity ? 'inf' : +(+G.duration).toFixed(2), songMode:G.songMode,
         asset:DANCE_READY, assetFail:DANCE_FAIL, models:(window.Dance3D && window.Dance3D.state) ? Object.keys(window.Dance3D.state.models) : [],
+        lowPerf:isLowPerf(), canStart:canStartGame(), dancersReady:dancersReady(), musicState:MUSIC_LOAD.state, musicPct:MUSIC_LOAD.pct,
         units:(G.units || S.units || []).slice(), vol:+musicVolNow().toFixed(2), mobile:IS_MOBILE, dpr:+VIEW.dpr.toFixed(2), q:VIEW_Q.q,
         audio:audioEl ? { paused:audioEl.paused, ended:audioEl.ended, t:+audioEl.currentTime.toFixed(2), dur:isFinite(audioEl.duration) ? +audioEl.duration.toFixed(2) : 0, loop:audioEl.loop, vol:audioEl.volume } : null,
         ansH:G.ansH || 0, stageClip:VIEW.h - (G.ansH || 0),
@@ -2882,18 +3024,21 @@ function exposeDebug(){
 async function init(){
   bindEvents();
   G.sceneT0 = ATT.t0 = performance.now();
+  applyLowPerf();
   renderMenu();
   updateLayout();
   exposeDebug();
   requestAnimationFrame(frame);
-  prepareSong();
   const rb = $('#danceRetry');
-  if(rb) rb.addEventListener('click', () => { DANCE_FAIL = ''; loadDancers(); });
-  loadDancers();
-  // 歌曲后台预载（空闲时，不与模型抢带宽）：开始游戏时边下边播
-  const preloadSong = () => { try{ const a = new Audio(); a.preload = 'auto'; a.src = SONG_URL; }catch(e){} };
-  if(window.requestIdleCallback) requestIdleCallback(preloadSong, { timeout: 8000 });
-  else setTimeout(preloadSong, 4000);
+  if(rb) rb.addEventListener('click', () => {
+    if(dancersFailed()){ DANCE_FAIL = ''; loadDancers(true); }
+    if(MUSIC_LOAD.state === 'failed') loadMusicGate(true);
+    updateStartGate();
+  });
+  // 舞者与音乐立即并行预载，两者都就绪前开始按钮禁用（见 updateStartGate）
+  loadMusicGate(false);
+  loadDancers(false);
+  updateStartGate();
 }
 </script>
 
@@ -6170,7 +6315,7 @@ const MM = window.THREE_MMD || {};
 const T = MM.THREE;
 const MMDLoader = MM.MMDLoader, MMDAnimationHelper = MM.MMDAnimationHelper;
 const S = {
-  ready:false, failed:null, initing:null,
+  ready:false, failed:null, initing:null, lowPerf:false,
   renderer:null, scene:null, camera:null, canvas:null,
   models:{},           // key -> { mesh, helper, objs, height, center, restCenter, wrists, head, dur }
   assets:null, vmdUrl:null,
@@ -6220,7 +6365,8 @@ function normUrl(u){
 }
 
 function createRenderer(canvas){
-  const r = new T.WebGLRenderer({ canvas, alpha:true, antialias:!IS_MOBILE, premultipliedAlpha:true, preserveDrawingBuffer:false, powerPreference:'high-performance' });
+  const r = new T.WebGLRenderer({ canvas, alpha:true, antialias:!IS_MOBILE && !S.lowPerf, premultipliedAlpha:true, preserveDrawingBuffer:false, powerPreference:'high-performance' });
+  r.shadowMap.enabled = false;   // 本游戏不用阴影贴图，低配/正常都不开
   r.setClearColor(0x000000, 0);
   r.outputEncoding = T.sRGBEncoding;
   r.useLegacyLights = false;  // 关闭 legacy 的 ×π 光强放大，避免贴图被抬成一片白
@@ -6254,7 +6400,9 @@ async function loadModel(key, info, vmdBlobUrl){
           mesh.visible = false;
           S.scene.add(mesh);
           const helper = new MMDAnimationHelper({ sync:false });
+          // MMD 物理（头发/裙子刚体解算）始终关闭：老 CPU 上这是最大开销，动作本身由 VMD 驱动
           helper.add(mesh, { animation: asset.animation, physics:false });
+          mesh.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
           const objs = helper.objects.get(mesh);
           mesh.geometry.computeBoundingBox();
           const bb = mesh.geometry.boundingBox;
@@ -6384,7 +6532,7 @@ function poseAt(key, time){
   M.lastT = t; M.posed = true;
   mesh.updateMatrixWorld(true);
   if(objs.ikSolver) objs.ikSolver.update();
-  if(objs.grantSolver) objs.grantSolver.update();
+  if(objs.grantSolver && !S.lowPerf) objs.grantSolver.update();   // 低配跳过 GRANT（付与骨）求值
   return M;
 }
 
@@ -6476,8 +6624,17 @@ function draw(spec){
   return out;
 }
 
+function setLowPerf(on){
+  S.lowPerf = !!on;
+  if(S.renderer) S.renderer.shadowMap.enabled = false;
+  for(const k in S.models){
+    const M = S.models[k];
+    if(M.mesh) M.mesh.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
+    M.posed = false;   // 强制下一帧按新模式重求值（GRANT 开/关）
+  }
+}
 S.mobile = IS_MOBILE;
-window.Dance3D = { init, ensure, draw, state:S, S, poseAt, _T:T };
+window.Dance3D = { init, ensure, draw, setLowPerf, state:S, S, poseAt, _T:T };
 })();</script>
 
 <!-- ===== 外部资源清单：MMD 模型 / 贴图 / VMD 动作在 assets/ 下，按需加载 ===== -->

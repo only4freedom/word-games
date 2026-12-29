@@ -256,6 +256,12 @@
     #bottom .grp b{min-width:auto}
     #bottom input[type=range]{width:74px}
   }
+  /* 低配模式（默认关，玩家自己选）：关毛玻璃/大滤镜/背景动画，波形与律动降帧由 JS 控制 */
+  body.low-perf #top,body.low-perf #upNext,body.low-perf #count{-webkit-backdrop-filter:none;backdrop-filter:none}
+  body.low-perf #wave,body.low-perf #countNum,body.low-perf #mascot{filter:none}
+  body.low-perf #bgfx .grid{animation:none}
+  body.low-perf #bgfx .glow{filter:none;transition:none;opacity:.45}
+  body.low-perf #threeStage,body.low-perf #bgfx .scan{display:none}
   @media (max-width:700px) and (max-height:650px){
     #top{max-height:27dvh}
     #bottom{max-height:30dvh}
@@ -292,6 +298,7 @@
   <div class="chips">
     <div class="chip on" id="chipShuffle">乱序</div>
     <div class="chip on" id="chipCn">中文</div>
+    <div class="chip" id="chipLow" title="老电脑卡顿时开启：关毛玻璃/背景动画，波形降帧">低配模式</div>
   </div>
 </div>
 
@@ -497,6 +504,7 @@ const S = {
   repsMode:4,          // 每个词唱几遍：2/4（默认 2 小节 + 4 次）
   bars:SONG_BARS,
   volume:0.85,
+  lowPerf:false,       // 低配模式：默认关，玩家自己选
   playing:false,
   elapsed:0,
   list:[],
@@ -513,7 +521,7 @@ const $ = id => document.getElementById(id);
    一、存储（只记偏好设置）
    ========================================================== */
 const LS_KEY='wvz_shout_v3';
-const CFG_KEYS=['units','shuffle','showCn','bpw','repsMode','volume'];
+const CFG_KEYS=['units','shuffle','showCn','bpw','repsMode','volume','lowPerf'];
 function saveCfg(){
   try{
     const o={};
@@ -538,6 +546,7 @@ function loadCfg(){
   if(!S.units.length) S.units=[1,2,3,4,5,6];
   S.shuffle=!!S.shuffle;
   S.showCn=!!S.showCn;
+  S.lowPerf=!!S.lowPerf;
   S.volume=+S.volume;
   if(!isFinite(S.volume)) S.volume=0.85;
   S.volume=Math.max(0,Math.min(1,S.volume));
@@ -1003,8 +1012,14 @@ function loop(){
   paintNextProgress(wordProgress);
   const beat=Math.floor((t/bs-barIdx)*4)%4;
   paintBeats(beat);
-  const audioLevels=paintWave();
-  if(window.updateMusicStage) window.updateMusicStage(S.rhythm[barIdx]||0,beat,S.playing,1,audioLevels.rms,audioLevels.bass);
+  // 低配：波形约15fps重绘、3D律动舞台停更（CSS 已隐藏），音节/拍灯仍逐帧保证跟拍
+  let audioLevels=S._lastLevels||{rms:0,bass:0};
+  if(!S.lowPerf || now-(S._lastWaveAt||0)>=66){
+    S._lastWaveAt=now;
+    audioLevels=paintWave();
+    S._lastLevels=audioLevels;
+  }
+  if(!S.lowPerf && window.updateMusicStage) window.updateMusicStage(S.rhythm[barIdx]||0,beat,S.playing,1,audioLevels.rms,audioLevels.bass);
 }
 
 /* ==========================================================
@@ -1161,8 +1176,9 @@ function paintWave(){
     bass=bins>1?bass/((bins-1)*255):0;
   }
   ctx.beginPath(); ctx.lineWidth=2; ctx.strokeStyle='#56e7ff';
-  ctx.shadowBlur=10; ctx.shadowColor='#3fd0ff';
-  for(let i=0;i<waveData.length;i++){
+  ctx.shadowBlur=S.lowPerf?0:10; ctx.shadowColor='#3fd0ff';
+  const step=S.lowPerf?4:1;
+  for(let i=0;i<waveData.length;i+=step){
     const x=i*w/(waveData.length-1), y=waveData[i]*h/255;
     if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
   }
@@ -1232,6 +1248,14 @@ $('chipCn').addEventListener('click', e=>{
   e.target.classList.toggle('on', S.showCn);
   renderWord(); saveCfg();
 });
+function applyLowPerf(){
+  document.body.classList.toggle('low-perf', !!S.lowPerf);
+  const c=$('chipLow'); if(c) c.classList.toggle('on', !!S.lowPerf);
+}
+$('chipLow').addEventListener('click', ()=>{
+  S.lowPerf=!S.lowPerf;
+  applyLowPerf(); saveCfg();
+});
 
 document.querySelectorAll('.chip[data-bpw]').forEach(c=>{
   c.addEventListener('click', ()=>{
@@ -1296,6 +1320,7 @@ function loadCfg2UI(){
   renderUnitChips();
   $('chipShuffle').classList.toggle('on', S.shuffle);
   $('chipCn').classList.toggle('on', S.showCn);
+  applyLowPerf();
   $('volRange').value=Math.round(S.volume*100);
   $('volVal').textContent=Math.round(S.volume*100)+'%';
 }
