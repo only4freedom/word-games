@@ -1110,13 +1110,13 @@ function drawDragon(dir, lever) {
   const active = leverHold === dir || (leverDrag && leverDrag.dir === dir);
   const push = (angle + Math.PI / 2) * dir * 0.5 + (active ? dir * 0.16 : 0);
   const sc = Math.max(0.82, Math.min(1.18, R / 21));
-  const x = lp.x + dir * 38 * sc, y = lp.y + 30 * sc + bob;
+  const x = Math.max(52 * sc, Math.min(W - 52 * sc, lp.x + dir * 34 * sc)), y = lp.y + 30 * sc + bob; // 窄屏钳制防尾翼出屏
   // 左翠绿 / 右蜜橙，渐变体积与玻璃泡泡、金属炮台同画风
   const P = dir < 0
     ? { hi:"#c8f7d4", mid:"#3ecf6e", lo:"#12703a", deep:"#0a4a26", bellyHi:"#fffbe6", bellyLo:"#f2d98c", wingHi:"#b8f4ff", wingLo:"#4f7df0", horn:"#ffe08a" }
     : { hi:"#ffe3c2", mid:"#ff9a3d", lo:"#b84a08", deep:"#7a2e04", bellyHi:"#fff6e6", bellyLo:"#f5c98a", wingHi:"#ffd6f2", wingLo:"#8b5cf6", horn:"#ffe08a" };
   const ink = "rgba(16,20,44,.72)";
-  ctx.save(); ctx.translate(x, y); ctx.scale(dir * sc, sc);
+  ctx.save(); ctx.translate(x, y); ctx.scale(-dir * sc, sc); // 脸朝中心炮台（面对面），尾翼朝外
   // 地面投影
   ctx.beginPath(); ctx.ellipse(0, 34, 30, 8.5, 0, 0, 6.3); ctx.fillStyle = "rgba(3,2,12,.5)"; ctx.fill();
   // 尾巴（渐变粗尾 + 金色尾箭）
@@ -1182,7 +1182,7 @@ function drawDragon(dir, lever) {
   ctx.beginPath(); ctx.ellipse(0, 0, 8, 3.6, 0, 0, 6.3); ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fill(); ctx.restore();
   ctx.restore();
   // 手臂（世界坐标：肩 → 摇杆手柄，带渐变与高光）
-  const shX = x + dir * 10 * sc, shY = y - 2 * sc;
+  const shX = x - dir * 10 * sc, shY = y - 2 * sc; // 肩朝摇杆侧，爪子握手柄
   ctx.lineCap = "round";
   const ag = ctx.createLinearGradient(shX, shY, lever.kx, lever.ky); ag.addColorStop(0, P.mid); ag.addColorStop(1, P.lo);
   ctx.strokeStyle = ink; ctx.lineWidth = 11 * sc;
@@ -1192,7 +1192,7 @@ function drawDragon(dir, lever) {
   ctx.strokeStyle = "rgba(255,255,255,.4)"; ctx.lineWidth = 2.2 * sc;
   ctx.beginPath(); ctx.moveTo(shX, shY - 2.6 * sc); ctx.quadraticCurveTo((shX + lever.kx) / 2, Math.min(shY, lever.ky) - 11 * sc, lever.kx, lever.ky - 2.6 * sc); ctx.stroke();
   // 爪子扣住手柄（三指 + 指甲）
-  ctx.save(); ctx.translate(lever.kx, lever.ky); ctx.scale(dir * sc, sc);
+  ctx.save(); ctx.translate(lever.kx, lever.ky); ctx.scale(-dir * sc, sc);
   const cg = ctx.createRadialGradient(-2, -3, 1, 0, 0, 9); cg.addColorStop(0, P.hi); cg.addColorStop(1, P.lo);
   ctx.beginPath(); ctx.arc(0, 0, 7.6, 0, 6.3); ctx.fillStyle = cg; ctx.fill();
   ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.stroke();
@@ -1204,7 +1204,7 @@ function drawDragon(dir, lever) {
   ctx.beginPath(); ctx.ellipse(-2.4, -3.4, 3.2, 1.7, -0.6, 0, 6.3); ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fill();
   ctx.restore();
   // 头（世界坐标，随摇杆微动）
-  ctx.save(); ctx.translate(x + dir * 5 * sc, y - 26 * sc); ctx.scale(dir * sc, sc); ctx.rotate(push * 0.18);
+  ctx.save(); ctx.translate(x - dir * 5 * sc, y - 26 * sc); ctx.scale(-dir * sc, sc); ctx.rotate(push * 0.18);
   // 双角（金色渐变，带环纹）
   for (const sd of [-1, 1]) {
     const hornG = ctx.createLinearGradient(sd * 6, -12, sd * 16, -30);

@@ -266,41 +266,48 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
   .stats{grid-template-columns:repeat(2,1fr)}
 }
 
-/* ---------- 横屏适配（窄高横屏：舞台等比放大居中，HUD/提示/图例移到右侧栏） ----------
-   画布逻辑尺寸固定 580×660，舞台保持 aspect-ratio 等比缩放；
-   触摸坐标在 JS 里按 canvas 实际矩形映射（pointerToCanvas），缩放后依然准确。
-   高度 >700 的横屏（平板/桌面）原布局本就放得下，不进入此分支。 */
-@media (orientation:landscape) and (max-height:700px){
-  body{padding:4px max(4px,env(safe-area-inset-right)) 4px max(4px,env(safe-area-inset-left));overflow:hidden}
-  #app{width:100%;max-width:none;height:calc(100dvh - 8px);display:grid;
-    grid-template-columns:auto minmax(190px,290px);grid-template-rows:auto auto auto;
-    grid-template-areas:"stage header" "stage bar" "stage legend";
-    justify-content:center;align-content:center;column-gap:8px;row-gap:6px}
-  header{grid-area:header;flex-direction:column;align-items:stretch;gap:5px}
-  #hud{justify-content:flex-start}
-  /* 舞台高度吃满可用高度（宽按 580/660 比例），同时不挤占右侧栏最小宽度 */
-  #stage{grid-area:stage;align-self:center;justify-self:center;max-width:none;
-    width:min(calc((100dvh - 8px) * 580 / 660),calc(100vw - 220px))}
-  #bar{grid-area:bar;flex-direction:column;align-items:stretch;gap:6px}
-  #tip{flex:none;min-height:0}
-  #spareBtn{justify-content:center}
-  #legend{grid-area:legend;justify-content:flex-start}
-  /* 菜单等弹层改为全屏居中，不再被舞台的小尺寸挤压；卡片内部滚动不溢出 */
-  .overlay{position:fixed;inset:0;z-index:50;padding:8px}
-  .card{max-width:min(640px,96vw);max-height:calc(100dvh - 16px)}
-  /* 开始菜单：小节标题与选项并排两列，矮屏下尽量一屏看全 */
-  #menu .card{display:grid;grid-template-columns:104px 1fr;align-items:center;column-gap:10px;row-gap:2px}
-  #menu .card h2,#menu .card .sub,#menu .card .row{grid-column:1/-1}
-  #menu .card .sec{margin:4px 0}
-  .card h2{font-size:18px}
-  .row button.big{height:38px}
+/* ---------- 开始菜单：全屏紧凑布局，一屏可见不滚动 ---------- */
+#menu{position:fixed;inset:0;z-index:60;padding:6px}
+#menu .card{
+  max-width:min(520px,100%);max-height:calc(100dvh - 12px);overflow:hidden;
+  padding:9px 12px 9px;
+  display:grid;grid-template-columns:86px 1fr;align-items:center;column-gap:8px;row-gap:3px;
 }
-/* 极矮横屏（如小屏手机 568×320）：收起图例与副标题，保证右侧栏不溢出 */
-@media (orientation:landscape) and (max-height:380px){
-  #legend{display:none}
-  .brand-text small{display:none}
-  #tip{font-size:11px}
+#menu .card h2,#menu .card .sub,#menu .card .row{grid-column:1/-1}
+#menu .card h2{font-size:17px;margin:0}
+#menu .card .sub{font-size:10.5px;line-height:1.35;margin:0}
+#menu .card .sec{margin:2px 0;font-size:10px;line-height:1.25}
+#menu .chip{padding:3px 8px;font-size:10.5px}
+#menu .chips{gap:4px}
+#menu .stage-grid{gap:5px}
+#menu .stage-card{padding:3px 2px;border-radius:10px}
+#menu .stage-card b{font-size:11.5px}
+#menu .stage-card small{font-size:9px}
+#menu .stage-card .stars-mini{font-size:10px}
+#menu .toggles{font-size:11px;gap:12px;margin:0}
+#menu .row{margin-top:5px}
+#menu .row button{height:32px}
+#menu .row button.big{height:38px;font-size:15px}
+@media (max-height:640px){
+  #menu .card .sub{display:none}
+  #menu .card h2{font-size:15.5px}
+  #menu .row button.big{height:34px}
 }
+
+/* ---------- 横屏拦截遮罩（同泡泡龙判定，逻辑见 checkOrientation） ---------- */
+#rotateOverlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:24px max(24px,env(safe-area-inset-right)) 24px max(24px,env(safe-area-inset-left));
+  background:radial-gradient(700px 480px at 50% 18%,rgba(63,191,127,.32),transparent 62%),
+    linear-gradient(160deg,#1e2d24 0%,#0d150f 55%,#121b15 100%)}
+#rotateOverlay[hidden]{display:none}
+.rotate-card{max-width:min(420px,92vw);padding:26px 30px;border-radius:22px;
+  background:rgba(24,36,28,.9);border:1.5px solid rgba(240,190,89,.5);
+  box-shadow:0 26px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,240,200,.18)}
+.rotate-icon{font-size:62px;line-height:1.15;animation:rotateHint 1.7s ease-in-out infinite}
+@keyframes rotateHint{0%,100%{transform:rotate(90deg)}50%{transform:rotate(0deg)}}
+.rotate-title{margin-top:8px;font-size:28px;font-weight:900;letter-spacing:1px;color:var(--gold-hi)}
+.rotate-sub{margin-top:8px;font-size:14px;line-height:1.65;color:#d6e0d0}
+@media (prefers-reduced-motion:reduce){.rotate-icon{animation:none}}
 </style>
 </head>
 <body>
@@ -455,6 +462,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
     </button>
   </div>
   <div id="legend"></div>
+</div>
+
+<!-- 横屏拦截：触屏窄高横屏时全屏提示竖屏，恢复竖屏自动继续 -->
+<div id="rotateOverlay" hidden role="alert" aria-live="polite">
+  <div class="rotate-card">
+    <div class="rotate-icon" aria-hidden="true">📱</div>
+    <div class="rotate-title">请竖屏游玩 📱</div>
+    <div class="rotate-sub">单词祖玛是竖屏游戏<br>把手机转回竖屏后自动继续</div>
+  </div>
 </div>
 
 <script>
@@ -1200,6 +1216,7 @@ function addScore(base) {
 }
 
 function startGame() {
+  if (orientationBlocked) return; // 横屏遮罩期间禁止开局
   if (!cfg.units.length) { setTip("⚠️ 请至少选择一个 Unit 范围！"); sfx.bad(); return; }
   ensureAC();
   const lv = levelAt(cfg.mapId, cfg.stage);
@@ -1410,6 +1427,7 @@ function toggleModeMidGame() {
 }
 
 function togglePause() {
+  if (orientationBlocked) return; // 横屏遮罩期间不手动暂停/恢复，恢复竖屏时自动处理
   if (state === "playing") {
     state = "paused"; releaseWakeLock();
     const lv = levelAt(cfg.mapId, cfg.stage);
@@ -2292,6 +2310,7 @@ function draw() {
 function step(ts) {
   const dt = lastTs ? Math.min(MAX_DT, (ts - lastTs) / 1000) : 0.016;
   lastTs = ts; animTime = ts;
+  if (orientationBlocked) { draw(); requestAnimationFrame(step); return; } // 横屏遮罩期间冻结物理/计时
 
   for (const m of motes) {
     m.x += m.vx * dt; m.y += m.vy * dt;
@@ -2367,6 +2386,7 @@ cv.addEventListener("pointercancel", e => finishPointer(e, true));
 cv.addEventListener("contextmenu", e => { e.preventDefault(); if (state === "playing") swapOrbs(); });
 
 document.addEventListener("keydown", e => {
+  if (orientationBlocked) return; // 横屏遮罩期间键盘不操作游戏
   if (e.code === "Space") { e.preventDefault(); if (state === "playing") swapOrbs(); }
   else if (e.code === "KeyP" || e.code === "Escape") { if (state === "playing" || state === "paused") togglePause(); }
   else if (e.code === "KeyM") { $("optSound").checked = !$("optSound").checked; setSoundIcon($("optSound").checked); }
@@ -2449,12 +2469,51 @@ $("resMenuBtn").onclick = () => {
   setupMenuPreview(); setTip("选择地图与关卡，点「开始」出发吧！");
 };
 
+/* ==================== 横屏拦截（同泡泡龙判定） ====================
+   宽>高 且 高≤680 且 粗指针触屏才遮罩：手机横屏拦、平板/桌面不误伤。 */
+let orientationBlocked = false, orientationAutoPaused = false;
+function isPortraitRequired(w, h, coarsePointer) { return w > h && h <= 680 && coarsePointer; }
+function hasCoarsePointer() {
+  if (!window.matchMedia) return navigator.maxTouchPoints > 0;
+  return window.matchMedia("(pointer: coarse)").matches ||
+    (navigator.maxTouchPoints > 0 && window.matchMedia("(hover: none)").matches);
+}
+function tryLockPortrait() {
+  try {
+    const o = screen.orientation;
+    if (o && o.lock) { const p = o.lock("portrait"); if (p && p.catch) p.catch(() => {}); }
+  } catch {}
+}
+function checkOrientation() {
+  const blocked = isPortraitRequired(window.innerWidth, window.innerHeight, hasCoarsePointer());
+  if (blocked === orientationBlocked) { if (blocked) $("rotateOverlay").hidden = false; return; }
+  orientationBlocked = blocked;
+  $("rotateOverlay").hidden = !blocked;
+  if (blocked) {
+    touchAim = null; cancelArmed = false; activePointers.clear();
+    if (state === "playing") { orientationAutoPaused = true; state = "paused"; releaseWakeLock(); setPauseIcon(true); }
+    else if (state === "sucking") releaseWakeLock();
+  } else {
+    if (state === "sucking") acquireWakeLock();
+    if (orientationAutoPaused && state === "paused") {
+      state = "playing"; acquireWakeLock(); $("pauseOverlay").hidden = true; setPauseIcon(false); lastTs = 0;
+    }
+    orientationAutoPaused = false;
+  }
+}
+document.addEventListener("fullscreenchange", () => { if (document.fullscreenElement) tryLockPortrait(); });
+document.addEventListener("click", e => { if (orientationBlocked) { e.preventDefault(); e.stopPropagation(); } }, true);
+window.addEventListener("orientationchange", () => { setTimeout(checkOrientation, 60); setTimeout(checkOrientation, 350); });
+window.addEventListener("resize", checkOrientation);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", checkOrientation);
+
 // 初始化
 setSoundIcon($("optSound").checked);
 setPauseIcon(false);
 renderCodex();
 updateModeToggleBtn();
 setupMenuPreview();
+checkOrientation(); // 若以横屏打开页面，直接显示竖屏提示
 requestAnimationFrame(step);
 </script>
 </body>
