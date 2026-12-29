@@ -137,6 +137,21 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
   .brand-text h1{font-size:14px}.pill{font-size:10.5px;padding:2px 6.5px}
   .codex-grid{grid-template-columns:1fr}
 }
+
+/* ---------- 横屏拦截遮罩（触屏窄高横屏时显示，逻辑见 checkOrientation） ---------- */
+#rotateOverlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:24px max(24px,env(safe-area-inset-right)) 24px max(24px,env(safe-area-inset-left));
+  background:radial-gradient(700px 480px at 50% 18%,rgba(139,108,255,.38),transparent 62%),
+    linear-gradient(160deg,#191233 0%,#0f0b22 55%,#130e2a 100%)}
+#rotateOverlay[hidden]{display:none}
+.rotate-card{max-width:min(420px,92vw);padding:26px 30px;border-radius:22px;
+  background:rgba(28,22,58,.88);border:1.5px solid rgba(245,196,81,.5);
+  box-shadow:0 26px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,240,200,.18)}
+.rotate-icon{font-size:62px;line-height:1.15;animation:rotateHint 1.7s ease-in-out infinite}
+@keyframes rotateHint{0%,100%{transform:rotate(90deg)}50%{transform:rotate(0deg)}}
+.rotate-title{margin-top:8px;font-size:28px;font-weight:900;letter-spacing:1px;color:var(--gold-hi)}
+.rotate-sub{margin-top:8px;font-size:14px;line-height:1.65;color:#d9d2f5}
+@media (prefers-reduced-motion:reduce){.rotate-icon{animation:none}}
 </style>
 </head>
 <body>
@@ -257,6 +272,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
       <span id="spareOrb">?</span>
       <span id="spareLabel">备用<small>右键/点击</small></span>
     </button>
+  </div>
+</div>
+
+<!-- 横屏拦截：触屏设备窄高横屏时全屏提示竖屏，恢复竖屏自动消失 -->
+<div id="rotateOverlay" hidden role="alert" aria-live="polite">
+  <div class="rotate-card">
+    <div class="rotate-icon" aria-hidden="true">📱</div>
+    <div class="rotate-title">请竖屏游玩 📱</div>
+    <div class="rotate-sub">单词泡泡龙是竖屏游戏<br>把手机转回竖屏后自动继续</div>
   </div>
 </div>
 <script>
@@ -441,6 +465,41 @@ let cfg = { mode:"cn2en", diff:"normal", units:[1,2,3,4,5,6] };
 let grid = [], shot = null, cur = null, nxt = null, angle = -Math.PI / 2;
 let score = 0, combo = 0, maxCombo = 0, right = 0, wrong = 0, shots = 0, freeze = 0;
 let state = "menu"; // menu | playing | paused | over
+
+/* ==================== 屏幕常亮（Wake Lock） ====================
+   仅游戏进行中持有；暂停（含横屏遮罩自动暂停）/结束/回菜单释放。
+   不支持或请求失败（无手势、权限、低电量等）静默跳过，不影响游玩。
+   切后台时浏览器会自动释放锁，回前台且仍在游戏中则自动重获。 */
+let wakeLock = null, wakeLockRequesting = false;
+const wakeLockWanted = () => state === "playing";
+function acquireWakeLock() {
+  if (!("wakeLock" in navigator) || wakeLockRequesting) return;
+  if (wakeLock && !wakeLock.released) return;
+  if (!wakeLockWanted() || document.visibilityState !== "visible") return;
+  wakeLockRequesting = true;
+  try {
+    navigator.wakeLock.request("screen").then(lock => {
+      wakeLockRequesting = false;
+      // 请求期间已暂停/结束/回菜单/切后台：拿到锁立刻释放，不留常亮
+      if (!wakeLockWanted() || document.visibilityState !== "visible") {
+        try { const p = lock.release(); if (p && p.catch) p.catch(() => {}); } catch {}
+        return;
+      }
+      wakeLock = lock;
+      lock.addEventListener("release", () => { if (wakeLock === lock) wakeLock = null; });
+    }).catch(() => { wakeLockRequesting = false; });
+  } catch { wakeLockRequesting = false; }
+}
+function releaseWakeLock() {
+  const lock = wakeLock; wakeLock = null;
+  if (lock && !lock.released) {
+    try { const p = lock.release(); if (p && p.catch) p.catch(() => {}); } catch {}
+  }
+  // 若请求尚在途，resolve 时会因状态已非进行中而自动释放（见上）
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && wakeLockWanted()) acquireWakeLock();
+});
 let round = 1, waveBanner = 0, wordBag = [], pendingReward = null;
 let sessionWrong = new Map();
 let particles = [], rings = [], floaters = [], motes = [], flashes = [];
@@ -647,6 +706,7 @@ function settleDown() {
 
 /* ==================== 流程 ==================== */
 function startGame() {
+  if (orientationBlocked) return; // 横屏遮罩期间禁止开局（防键盘焦点回车触发）
   if (!cfg.units.length) { setTip("! 至少选择一个 Unit！"); sfx.bad(); return; }
   grid = []; round = 1; waveBanner = 0; refillBag();
   spawnFormation(DIFF[cfg.diff].rows);
@@ -658,9 +718,11 @@ function startGame() {
   updateHud(); refreshSpareUI();
   setTip(cfg.mode === "mixed" ? "混合模式：每发方向随机，看清炮泡再射！" : "拖动瞄准、松手发射！一发只消一个，打满 8 轮获胜");
   ensureAC();
+  acquireWakeLock(); // 开局保持屏幕常亮
+  if (document.fullscreenElement) tryLockPortrait(); // 全屏时尝试锁定竖屏（不支持则靠遮罩兜底）
 }
 function endGame(win) {
-  state = "over"; const isBest = score > bestScore();
+  state = "over"; releaseWakeLock(); const isBest = score > bestScore();
   if (isBest) setBest(score);
   win ? sfx.win() : sfx.lose();
   $("resTitle").textContent = win ? "★ 打满 8 轮，获胜！" : "X 泡泡压过红线了（ROUND " + round + "）";
@@ -1519,6 +1581,7 @@ cv.addEventListener("pointerup", e => { e.preventDefault(); endPointer(e, false)
 cv.addEventListener("pointercancel", e => endPointer(e, true));
 cv.addEventListener("contextmenu", e => { e.preventDefault(); swap(); });
 document.addEventListener("keydown", e => {
+  if (orientationBlocked) return; // 横屏遮罩期间键盘不操作游戏
   if (e.code === "Space") { e.preventDefault(); swap(); }
   else if (e.code === "ArrowLeft") angle = clampAngle(angle - 0.045);
   else if (e.code === "ArrowRight") angle = clampAngle(angle + 0.045);
@@ -1529,8 +1592,9 @@ document.addEventListener("keydown", e => {
 
 /* ==================== 界面控制 ==================== */
 function togglePause() {
-  if (state === "playing") { state = "paused"; $("pauseOverlay").hidden = false; $("pauseSub").textContent = "ROUND " + round + "/" + TARGET_ROUNDS + " · 得分 " + score + " · 稍作休息随时继续"; }
-  else if (state === "paused") { state = "playing"; $("pauseOverlay").hidden = true; lastTs = 0; }
+  if (orientationBlocked) return; // 横屏遮罩期间不手动暂停/恢复，恢复竖屏时自动处理
+  if (state === "playing") { state = "paused"; releaseWakeLock(); $("pauseOverlay").hidden = false; $("pauseSub").textContent = "ROUND " + round + "/" + TARGET_ROUNDS + " · 得分 " + score + " · 稍作休息随时继续"; }
+  else if (state === "paused") { state = "playing"; acquireWakeLock(); $("pauseOverlay").hidden = true; lastTs = 0; }
 }
 function toggleModeMidGame() {
   const order = ["cn2en", "en2cn", "mixed"];
@@ -1566,7 +1630,7 @@ function renderWrongBook() {
   $("wrongList").innerHTML = rows.length ? rows.map(([en, n]) => { const w = ALL_WORDS.find(x => x.en === en); return `<div class="wrong-item"><span class="en">${en}</span><span class="cn">${w ? w.cnFull : ""}</span><span class="cnt">×${n}</span></div>`; }).join("") : "暂无错词，继续保持！";
 }
 function setupMenu() {
-  state = "menu"; grid = []; shot = null; cur = null; nxt = null; score = 0; combo = 0; round = 1; waveBanner = 0; freeze = 0; pendingReward = null;
+  state = "menu"; releaseWakeLock(); grid = []; shot = null; cur = null; nxt = null; score = 0; combo = 0; round = 1; waveBanner = 0; freeze = 0; pendingReward = null;
   particles = []; rings = []; floaters = []; flashes = [];
   updateHud(); refreshSpareUI(); renderMenuLegend(); setSoundIcon(); setPauseIcon();
   $("bestMenu").textContent = bestScore(); $("wrongCount").textContent = Object.keys(loadWrong()).length;
@@ -1600,12 +1664,55 @@ $("modeToggleBtn").onclick = () => { if (state === "playing") toggleModeMidGame(
 $("spareBtn").onclick = swap;
 $("optSound").addEventListener("change", setSoundIcon);
 
+/* ==================== 横屏拦截（不允许横屏游玩） ====================
+   判断逻辑（三条同时满足才遮罩，桌面宽屏不误伤）：
+   1) 宽 > 高（横屏）；
+   2) 高度 ≤ 680px（高度受限：手机横屏高约 320~440；平板横屏高 ≥720 舞台足够高，
+      不遮罩；640 宽时舞台需约 620px 高才不让红线压进泡泡区，680 是含顶/底栏的临界值）；
+   3) 粗指针触屏设备（pointer:coarse，或有触点且无悬停）：桌面/触屏笔记本主指针是
+      细指针（鼠标），哪怕窗口拉成宽扁形也不遮罩，照常按宽度封顶 640 游玩。 */
+let orientationBlocked = false, orientationAutoPaused = false;
+function isPortraitRequired(w, h, coarsePointer) { return w > h && h <= 680 && coarsePointer; }
+function hasCoarsePointer() {
+  if (!window.matchMedia) return navigator.maxTouchPoints > 0;
+  return window.matchMedia("(pointer: coarse)").matches ||
+    (navigator.maxTouchPoints > 0 && window.matchMedia("(hover: none)").matches);
+}
+/* 全屏时尝试锁定竖屏：仅部分浏览器（安卓 Chrome 等）支持，失败静默靠遮罩兜底 */
+function tryLockPortrait() {
+  try {
+    const o = screen.orientation;
+    if (o && o.lock) { const p = o.lock("portrait"); if (p && p.catch) p.catch(() => {}); }
+  } catch {}
+}
+function checkOrientation() {
+  const blocked = isPortraitRequired(window.innerWidth, window.innerHeight, hasCoarsePointer());
+  if (blocked === orientationBlocked) { if (blocked) $("rotateOverlay").hidden = false; return; }
+  orientationBlocked = blocked;
+  $("rotateOverlay").hidden = !blocked;
+  if (blocked) {
+    // 取消进行中的瞄准，避免恢复时误发；游戏中则自动暂停（飞行中的泡泡一并冻结）
+    touchAim = null; leverDrag = null; leverHold = 0; cancelArmed = false; activePointers.clear();
+    if (state === "playing") { orientationAutoPaused = true; state = "paused"; releaseWakeLock(); setPauseIcon(); }
+  } else {
+    layout(); initMotes();
+    // 仅自动恢复“因横屏被暂停”的对局；用户手动暂停的保持暂停界面
+    if (orientationAutoPaused && state === "paused") { state = "playing"; acquireWakeLock(); $("pauseOverlay").hidden = true; lastTs = 0; }
+    orientationAutoPaused = false; setPauseIcon();
+  }
+}
+document.addEventListener("fullscreenchange", () => { if (document.fullscreenElement) tryLockPortrait(); });
+document.addEventListener("click", e => { if (orientationBlocked) { e.preventDefault(); e.stopPropagation(); } }, true);
+window.addEventListener("orientationchange", () => { setTimeout(checkOrientation, 60); setTimeout(checkOrientation, 350); });
+if (window.visualViewport) window.visualViewport.addEventListener("resize", checkOrientation);
+
 /* ==================== 启动 ==================== */
 renderCodex();
 layout();
-window.addEventListener("resize", () => { layout(); initMotes(); });
+window.addEventListener("resize", () => { layout(); initMotes(); checkOrientation(); });
 initMotes();
 setupMenu();
+checkOrientation(); // 若以横屏打开页面，直接显示竖屏提示
 requestAnimationFrame(step);
 </script>
 </body>

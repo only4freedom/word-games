@@ -970,6 +970,29 @@ const G = {
   cueAt:0, cueType:''
 };
 
+/* ---------- 屏幕常亮（Wake Lock）：游戏进行中保持亮屏；不支持/失败静默跳过，不影响玩法 ---------- */
+let wakeLock = null, wakeLockWanted = false, wakeLockPending = false;
+function acquireWakeLock(){
+  wakeLockWanted = true;
+  if(wakeLock || wakeLockPending || document.hidden) return;
+  if(!('wakeLock' in navigator) || !navigator.wakeLock || !navigator.wakeLock.request) return;
+  wakeLockPending = true;
+  try{
+    navigator.wakeLock.request('screen').then(lock => {
+      wakeLockPending = false;
+      // 请求返回前已暂停/结束/回菜单或已切后台：立刻释放，不留常亮
+      if(!wakeLockWanted || document.hidden){ try{ const p = lock.release(); if(p && p.catch) p.catch(()=>{}); }catch(e){} return; }
+      wakeLock = lock;
+      lock.addEventListener('release', () => { if(wakeLock === lock) wakeLock = null; });
+    }).catch(()=>{ wakeLockPending = false; });
+  }catch(e){ wakeLockPending = false; }
+}
+function releaseWakeLock(){
+  wakeLockWanted = false;
+  const lock = wakeLock; wakeLock = null;
+  if(lock){ try{ const p = lock.release(); if(p && p.catch) p.catch(()=>{}); }catch(e){} }
+}
+
 /* ============================================================
    3. WebAudio：合成音效 + 内嵌伴奏播放
    ============================================================ */
@@ -2609,6 +2632,7 @@ function autoAnswer(pl){
 }
 function setWatch(on){
   G.watch = !!on; S.watch = !!on; saveCfg();
+  if(on && (G.view === 'playing' || G.view === 'countdown')) acquireWakeLock();
   const b = $('#watchBtn'); if(b) b.classList.toggle('hidden', !G.watch);
   const c = $('#watchChk'); if(c) c.checked = !!on;
 }
@@ -2670,6 +2694,7 @@ function pauseGame(reason){
   if(G.view !== 'playing') return;
   G.pausedBy = reason || '';
   G.pausedAt = performance.now(); G.pausedClock = G.clock || 0; G.view = 'paused';
+  releaseWakeLock();
   pauseMusicPlayback();
   if(AU.ctx && AU.ctx.state === 'running'){ try{ const p = AU.ctx.suspend(); if(p && p.catch) p.catch(()=>{}); }catch(e){} }
   fillPausePanel();
@@ -2692,6 +2717,7 @@ function resumeGame(){
   if(G.mode === 'versus' && isPortrait()){ toast('双人需横屏，转回横屏再继续', 3200); return; }
   const now = performance.now();
   G.pausedTotal += Math.max(0, now - G.pausedAt); G.view = 'playing'; G.pausedBy = '';
+  acquireWakeLock();
   $('#pause').classList.add('hidden'); closeModal();
   ensureAudio(); applyVolumes();
   if(AU.ctx && AU.ctx.state === 'suspended'){ try{ const p = AU.ctx.resume(); if(p && p.catch) p.catch(()=>{}); }catch(e){} }
@@ -2715,6 +2741,7 @@ function startGame(){
   saveCfg();
   closeModal(); $('#pause').classList.add('hidden'); $('#result').classList.add('hidden'); $('#result').innerHTML = ''; $('#menu').classList.add('hidden'); $('#stage').classList.remove('hidden');
   G.mode = S.mode; G.watch = !!S.watch; G.duration = SONG_DUR; G.songMode = true; G.clock = 0; G.pausedTotal = 0; G.pausedAt = 0; G.pausedClock = 0; G.endReason = ''; G.finalElapsed = 0; G.view = 'countdown'; G._songAligned = false;
+  acquireWakeLock();
   G.units = (S.units && S.units.length ? S.units.slice() : [1,2,3,4,5,6]).sort((a,b) => a - b);
   G.posCache = {}; G.hitAt = 0; G.lastResult = null;
   const token = ++G.countdownToken;
@@ -2746,6 +2773,7 @@ function startGame(){
 function beginPlaying(token){
   if(token !== G.countdownToken) return;
   G.view = 'playing'; G.startPerf = performance.now(); G.pausedTotal = 0; G.pausedAt = 0; G.pausedClock = 0; G.clock = 0;
+  acquireWakeLock();
   ensureAudio(); applyVolumes();
   if(AU.ctx && AU.ctx.state === 'suspended'){ try{ const p = AU.ctx.resume(); if(p && p.catch) p.catch(()=>{}); }catch(e){} }
   startMusicPlayback();
@@ -2753,6 +2781,7 @@ function beginPlaying(token){
   updateHudTimer(0, true);
 }
 function goHome(silent){
+  releaseWakeLock();
   G.countdownToken++; G.view = 'menu'; G.mode = S.mode; G.players = []; G.clock = 0; G.songMode = false; G.units = null;
   stopMusicAll(); FX.parts.length = 0; FX.rings.length = 0; STFX.length = 0;
   $('#pause').classList.add('hidden'); $('#countdown').classList.add('hidden'); $('#game').classList.add('hidden');
@@ -2822,6 +2851,7 @@ function buildResultHTML(res){
   '</div>';
 }
 function endGame(reason){
+  releaseWakeLock();
   if(G.view !== 'playing' && G.view !== 'paused') return;
   const solo = G.mode === 'solo';
   const elapsed = G.view === 'paused' ? (G.pausedClock != null ? G.pausedClock : Math.max(0, (G.pausedAt - G.startPerf - G.pausedTotal) / 1000)) : gNow();
@@ -3078,6 +3108,8 @@ function bindEvents(){
     if(document.hidden){
       if(G.view === 'playing') pauseGame('hidden');
       else if(G.view === 'countdown'){ G.countdownToken++; $('#countdown').classList.add('hidden'); goHome(true); toast('已取消开局'); }
+    } else if(G.view === 'playing'){
+      acquireWakeLock();
     }
   });
   window.addEventListener('resize', onResize);

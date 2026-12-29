@@ -265,6 +265,42 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
   .codex-grid{grid-template-columns:1fr}
   .stats{grid-template-columns:repeat(2,1fr)}
 }
+
+/* ---------- 横屏适配（窄高横屏：舞台等比放大居中，HUD/提示/图例移到右侧栏） ----------
+   画布逻辑尺寸固定 580×660，舞台保持 aspect-ratio 等比缩放；
+   触摸坐标在 JS 里按 canvas 实际矩形映射（pointerToCanvas），缩放后依然准确。
+   高度 >700 的横屏（平板/桌面）原布局本就放得下，不进入此分支。 */
+@media (orientation:landscape) and (max-height:700px){
+  body{padding:4px max(4px,env(safe-area-inset-right)) 4px max(4px,env(safe-area-inset-left));overflow:hidden}
+  #app{width:100%;max-width:none;height:calc(100dvh - 8px);display:grid;
+    grid-template-columns:auto minmax(190px,290px);grid-template-rows:auto auto auto;
+    grid-template-areas:"stage header" "stage bar" "stage legend";
+    justify-content:center;align-content:center;column-gap:8px;row-gap:6px}
+  header{grid-area:header;flex-direction:column;align-items:stretch;gap:5px}
+  #hud{justify-content:flex-start}
+  /* 舞台高度吃满可用高度（宽按 580/660 比例），同时不挤占右侧栏最小宽度 */
+  #stage{grid-area:stage;align-self:center;justify-self:center;max-width:none;
+    width:min(calc((100dvh - 8px) * 580 / 660),calc(100vw - 220px))}
+  #bar{grid-area:bar;flex-direction:column;align-items:stretch;gap:6px}
+  #tip{flex:none;min-height:0}
+  #spareBtn{justify-content:center}
+  #legend{grid-area:legend;justify-content:flex-start}
+  /* 菜单等弹层改为全屏居中，不再被舞台的小尺寸挤压；卡片内部滚动不溢出 */
+  .overlay{position:fixed;inset:0;z-index:50;padding:8px}
+  .card{max-width:min(640px,96vw);max-height:calc(100dvh - 16px)}
+  /* 开始菜单：小节标题与选项并排两列，矮屏下尽量一屏看全 */
+  #menu .card{display:grid;grid-template-columns:104px 1fr;align-items:center;column-gap:10px;row-gap:2px}
+  #menu .card h2,#menu .card .sub,#menu .card .row{grid-column:1/-1}
+  #menu .card .sec{margin:4px 0}
+  .card h2{font-size:18px}
+  .row button.big{height:38px}
+}
+/* 极矮横屏（如小屏手机 568×320）：收起图例与副标题，保证右侧栏不溢出 */
+@media (orientation:landscape) and (max-height:380px){
+  #legend{display:none}
+  .brand-text small{display:none}
+  #tip{font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -635,6 +671,41 @@ let cfg = { mode:"cn2en", diff:"normal", mapId:0, stage:0, units:[1,2,3,4,5,6] }
 let track = null, bgCanvas = null;
 
 let state = "menu"; // menu | playing | paused | sucking | won | lost
+
+/* ==================== 屏幕常亮（Wake Lock） ====================
+   仅游戏进行中持有；暂停（含横屏遮罩自动暂停）/结束/回菜单释放。
+   不支持或请求失败（无手势、权限、低电量等）静默跳过，不影响游玩。
+   切后台时浏览器会自动释放锁，回前台且仍在游戏中则自动重获。 */
+let wakeLock = null, wakeLockRequesting = false;
+const wakeLockWanted = () => state === "playing" || state === "sucking"; // sucking 为入洞结束动画，endGame 时释放
+function acquireWakeLock() {
+  if (!("wakeLock" in navigator) || wakeLockRequesting) return;
+  if (wakeLock && !wakeLock.released) return;
+  if (!wakeLockWanted() || document.visibilityState !== "visible") return;
+  wakeLockRequesting = true;
+  try {
+    navigator.wakeLock.request("screen").then(lock => {
+      wakeLockRequesting = false;
+      // 请求期间已暂停/结束/回菜单/切后台：拿到锁立刻释放，不留常亮
+      if (!wakeLockWanted() || document.visibilityState !== "visible") {
+        try { const p = lock.release(); if (p && p.catch) p.catch(() => {}); } catch {}
+        return;
+      }
+      wakeLock = lock;
+      lock.addEventListener("release", () => { if (wakeLock === lock) wakeLock = null; });
+    }).catch(() => { wakeLockRequesting = false; });
+  } catch { wakeLockRequesting = false; }
+}
+function releaseWakeLock() {
+  const lock = wakeLock; wakeLock = null;
+  if (lock && !lock.released) {
+    try { const p = lock.release(); if (p && p.catch) p.catch(() => {}); } catch {}
+  }
+  // 若请求尚在途，resolve 时会因状态已非进行中而自动释放（见上）
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && wakeLockWanted()) acquireWakeLock();
+});
 let balls = [], nextBallId = 1, spawned = 0, totalBalls = 20;
 let wordBag = [], upcomingWords = [], lastSpawnColor = 0, lastSpawnRun = 0;
 
@@ -1165,10 +1236,12 @@ function startGame() {
   updateHud(); refreshSpareUI(); updateModeToggleBtn();
   setTip(`🚩 第 ${lv.code} 关「${lv.title}」开始！共 ${lv.total} 球，射中发光道具球可触发特效！`);
   sfx.click();
+  acquireWakeLock(); // 开局保持屏幕常亮
 }
 
 function endGame(win) {
   state = win ? "won" : "lost";
+  releaseWakeLock();
   const lv = levelAt(cfg.mapId, cfg.stage);
   const gIdx = cfg.mapId * 3 + cfg.stage;
 
@@ -1338,12 +1411,12 @@ function toggleModeMidGame() {
 
 function togglePause() {
   if (state === "playing") {
-    state = "paused";
+    state = "paused"; releaseWakeLock();
     const lv = levelAt(cfg.mapId, cfg.stage);
     $("pauseSub").textContent = `第 ${lv.code} 关「${lv.title}」· 稍作休息随时继续`;
     $("pauseOverlay").hidden = false; setPauseIcon(true);
   } else if (state === "paused") {
-    state = "playing"; $("pauseOverlay").hidden = true; setPauseIcon(false);
+    state = "playing"; acquireWakeLock(); $("pauseOverlay").hidden = true; setPauseIcon(false);
     lastTs = performance.now();
   }
 }
@@ -2356,7 +2429,7 @@ $("modeToggleBtn").onclick = toggleModeMidGame;
 $("pauseBtn").onclick = togglePause;
 $("resumeBtn").onclick = togglePause;
 $("pauseRestartBtn").onclick = startGame;
-$("pauseMenuBtn").onclick = () => { $("pauseOverlay").hidden = true; $("menu").hidden = false; state = "menu"; setPauseIcon(false); setupMenuPreview(); };
+$("pauseMenuBtn").onclick = () => { $("pauseOverlay").hidden = true; $("menu").hidden = false; state = "menu"; releaseWakeLock(); setPauseIcon(false); setupMenuPreview(); };
 $("muteBtn").onclick = () => { $("optSound").checked = !$("optSound").checked; setSoundIcon($("optSound").checked); };
 $("optSound").onchange = () => { setSoundIcon($("optSound").checked); };
 $("helpBtn").onclick = () => { $("help").hidden = false; sfx.click(); };
@@ -2372,7 +2445,7 @@ document.querySelectorAll("[data-close]").forEach(btn => { btn.onclick = () => {
 $("resAgainBtn").onclick = startGame;
 $("resNextBtn").onclick = goNextLevel;
 $("resMenuBtn").onclick = () => {
-  $("result").hidden = true; $("menu").hidden = false; state = "menu";
+  $("result").hidden = true; $("menu").hidden = false; state = "menu"; releaseWakeLock();
   setupMenuPreview(); setTip("选择地图与关卡，点「开始」出发吧！");
 };
 

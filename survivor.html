@@ -14,14 +14,15 @@
   --text:#f6efdc; --muted:#b4b8e0;
   --ui:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
   --word:Georgia,"Times New Roman","PingFang SC","Microsoft YaHei",serif;
+  --app-w:100vw; --app-h:100vh; --app-h:100dvh;
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;padding:0;overflow:hidden;overscroll-behavior:none;background:#0e0f2a;color:var(--text);font-family:var(--ui);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+html,body{height:100vh;height:100dvh;height:var(--app-h);margin:0;padding:0;overflow:hidden;overscroll-behavior:none;background:#0e0f2a;color:var(--text);font-family:var(--ui);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,summary:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 .hidden{display:none!important}
-#game{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
-#fx{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;pointer-events:none}
+#game{position:fixed;top:0;left:0;width:100vw;width:var(--app-w);height:100vh;height:100dvh;height:var(--app-h);display:block;z-index:0}
+#fx{position:fixed;top:0;left:0;width:100vw;width:var(--app-w);height:100vh;height:100dvh;height:var(--app-h);display:block;z-index:1;pointer-events:none}
 
 /* ---------- 摇杆：符文圆盘 ---------- */
 #joyPad{position:fixed;left:18px;bottom:22px;width:124px;height:124px;z-index:6;pointer-events:auto;touch-action:none;opacity:.88}
@@ -62,7 +63,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--cyan);outline
 #weaponBar{position:fixed;right:10px;bottom:22px;z-index:5;display:flex;gap:7px;pointer-events:none;max-width:56vw;flex-wrap:wrap;justify-content:flex-end}
 .wslot{width:48px;height:48px;border-radius:13px;background:radial-gradient(circle at 50% 35%,#38409a,#171a48);border:2.5px solid var(--ink);box-shadow:inset 0 0 0 1.5px var(--brass),0 3px 0 rgba(10,8,30,.7);display:grid;place-items:center;font-size:20px;position:relative}
 .wslot b,.skill .n{position:absolute;right:-4px;bottom:-4px;min-width:17px;text-align:center;background:var(--brass-hi);color:var(--ink);border:2px solid var(--ink);font-size:10px;line-height:13px;border-radius:9px;padding:0 3px;font-weight:900}
-#skillBar{position:fixed;right:10px;bottom:82px;z-index:7;display:grid;grid-template-columns:repeat(2,46px);gap:7px;pointer-events:none;max-height:62vh}
+#skillBar{position:fixed;right:10px;bottom:82px;z-index:7;display:grid;grid-template-columns:repeat(2,46px);gap:7px;pointer-events:none;max-height:62vh;max-height:62dvh;max-height:calc(var(--app-h)*.62)}
 .skill{position:relative;pointer-events:auto;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3b2f86,#1a1548);border:2.5px solid var(--ink);box-shadow:inset 0 0 0 1.5px var(--cyan),0 0 10px rgba(98,230,242,.35);display:grid;place-items:center;font-size:21px;padding:0}
 .skill .k{position:absolute;left:-3px;top:-3px;width:15px;height:15px;border-radius:50%;background:var(--ink);font-size:9px;line-height:15px;font-weight:900;color:var(--brass-hi)}
 .skill .cd{position:absolute;inset:0;border-radius:50%;background:rgba(10,8,30,.75);display:grid;place-items:center;font-size:13px;font-weight:900;color:var(--brass-hi)}
@@ -71,8 +72,8 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--cyan);outline
 #hint{position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:5;font-size:10px;color:rgba(230,230,255,.5);pointer-events:none;text-align:center;white-space:nowrap;text-shadow:0 1px 2px var(--ink)}
 
 /* ---------- 弹窗：深蓝书封 + 黄铜内框 ---------- */
-.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:14px;background:rgba(9,7,30,.76);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-.card{position:relative;width:min(440px,100%);max-height:92vh;max-height:92dvh;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;background:linear-gradient(165deg,var(--panel),var(--panel-lo) 70%) border-box;border:9px solid transparent;border-radius:22px;outline:1.5px solid var(--brass);outline-offset:-8px;padding:13px 11px;box-shadow:0 0 0 3px var(--ink),0 0 0 5px var(--brass-lo),0 20px 50px rgba(0,0,0,.55);animation:pop .22s cubic-bezier(.2,1.3,.4,1);scrollbar-width:thin;scrollbar-color:var(--brass-lo) transparent}
+.overlay{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;height:var(--app-h);z-index:20;display:grid;place-items:center;padding:14px;background:rgba(9,7,30,.76);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.card{position:relative;width:min(440px,100%);max-height:92vh;max-height:92dvh;max-height:calc(var(--app-h)*.92);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;background:linear-gradient(165deg,var(--panel),var(--panel-lo) 70%) border-box;border:9px solid transparent;border-radius:22px;outline:1.5px solid var(--brass);outline-offset:-8px;padding:13px 11px;box-shadow:0 0 0 3px var(--ink),0 0 0 5px var(--brass-lo),0 20px 50px rgba(0,0,0,.55);animation:pop .22s cubic-bezier(.2,1.3,.4,1);scrollbar-width:thin;scrollbar-color:var(--brass-lo) transparent}
 @keyframes pop{from{transform:translateY(12px) scale(.95);opacity:0}}
 .card h1{font-size:28px;font-weight:900;margin:0 0 6px;letter-spacing:2px;color:var(--brass-hi);text-shadow:0 3px 0 var(--ink)}
 .card h2{font-size:18px;font-weight:900;margin:0 0 8px;color:var(--brass-hi);text-shadow:0 2px 0 var(--ink)}
@@ -138,7 +139,7 @@ details.howto p{margin:4px 0 0;font-size:11.5px;color:var(--muted);line-height:1
 #spellEntry.good #spellInput{background:#cff7da;box-shadow:0 0 0 3px #2f9a5c}
 #spellEntry.bad #spellInput{background:#ffd5cb;box-shadow:0 0 0 3px var(--ver)}
 #spellEntry .sok{min-width:74px;border-radius:12px;background:linear-gradient(#ffe7a6,#f2b845);color:#3a2106;border:2.5px solid var(--ink);box-shadow:0 3px 0 var(--ink);font-weight:900;font-size:15px}
-#penaltyFx{position:fixed;inset:0;z-index:14;pointer-events:none;background:radial-gradient(circle,rgba(228,83,61,.1),rgba(228,83,61,.5));opacity:0;transition:opacity .18s}
+#penaltyFx{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;height:var(--app-h);z-index:14;pointer-events:none;background:radial-gradient(circle,rgba(228,83,61,.1),rgba(228,83,61,.5));opacity:0;transition:opacity .18s}
 #penaltyFx.show{opacity:1}
 
 /* ---------- 武器强化 ---------- */
@@ -243,6 +244,22 @@ body.gp #joyPad{visibility:hidden}
 #weaponScreen .card{width:min(1100px,100%)}
 #weaponCards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,1fr);gap:8px;overflow-x:auto;align-items:start;padding:8px}
 #weaponCards .ucard{margin:0;min-width:0}
+/* 横屏窄高（手机横屏+地址栏）：收紧 HUD 与底部控件，弹窗按可见高限高可滚动，刘海安全区 */
+@media(orientation:landscape) and (max-height:500px){
+  #hud{padding:max(5px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 5px max(10px,env(safe-area-inset-left))}
+  .bar{height:11px;margin-top:4px}.hbtn,#btnPause{min-width:30px;height:30px}
+  #joyPad{width:96px;height:96px;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
+  #joyBase:after{text-shadow:0 75px 0 rgba(255,227,160,.55)}
+  #joyKnob{width:42px;height:42px;margin:-21px 0 0 -21px}
+  #weaponBar{right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}
+  .wslot{width:40px;height:40px}
+  #skillBar{right:max(10px,env(safe-area-inset-right));bottom:60px;grid-template-columns:repeat(2,38px);gap:6px;max-height:calc(var(--app-h) - 110px)}
+  .skill{width:38px;height:38px;font-size:18px}
+  .overlay{padding:8px}.card{max-height:calc(var(--app-h) - 16px);padding:8px 10px}
+  #menuArt{display:none}#menuTitle{font-size:27px;margin-bottom:2px}
+  .qword{font-size:23px;margin:6px 0}.qword:after{display:none}.choice{min-height:40px;padding:6px 10px}
+  .bigbtn{min-height:46px;margin-top:7px}.toast{top:96px}
+}
 </style>
 </head>
 <body>
@@ -1211,13 +1228,113 @@ let META={best:0,bestKills:0,stars:0,char:'swift',sound:true,diff:'easy',mode:'n
 try{const m=JSON.parse(localStorage.getItem(LS)||'null');if(m)Object.assign(META,m);}catch(e){}
 function saveMeta(){try{localStorage.setItem(LS,JSON.stringify(META));}catch(e){}}
 
+/* ============================================================
+   移动浏览器地址栏适配 + 横屏全屏
+   - 布局高 = 100dvh（fallback 100vh），JS 再用 visualViewport
+     把 --app-h/--app-w 同步为真实可见尺寸，地址栏伸缩时
+     内容跟着可见区走，不被压缩到地址栏底下/截断。
+   - 横屏 + 触屏（或横屏窄高）时，开始游戏/首次点击即
+     requestFullscreen 并锁定横屏；失败（如 iPhone Safari
+     不支持元素全屏）静默降级为 dvh 布局，不卡游戏。
+   - 桌面端（细指针且高度不窄）不自动全屏；竖屏不强行
+     旋转（保留竖屏玩法），转到横屏后首次点击再触发。
+   - 用户主动退出全屏后本局不再反复强弹，下次点开始再试。
+   ============================================================ */
+function viewportSize() {
+  const vv = window.visualViewport;
+  return {
+    w: Math.round(vv ? vv.width : window.innerWidth),
+    h: Math.round(vv ? vv.height : window.innerHeight)
+  };
+}
+let appW = 0, appH = 0;
+function syncAppSize() {
+  const s = viewportSize();
+  if (s.w === appW && s.h === appH) return false;
+  appW = s.w; appH = s.h;
+  document.documentElement.style.setProperty('--app-w', s.w + 'px');
+  document.documentElement.style.setProperty('--app-h', s.h + 'px');
+  return true;
+}
+let relayoutRaf = 0;
+function scheduleRelayout() {
+  syncAppSize();
+  if (relayoutRaf) return;
+  relayoutRaf = requestAnimationFrame(() => {
+    relayoutRaf = 0;
+    syncAppSize();
+    resize(); if (window.SVFX) SVFX.resize(CW, CH);
+  });
+}
+let fsAttempted = false, fsInFlight = false, fsOptedOut = false, fsWasOn = false;
+function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function lockLandscape() {
+  try {
+    const o = screen.orientation;
+    if (o && o.lock) { const p = o.lock('landscape'); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) {}
+}
+function autoFsWanted() {
+  const s = viewportSize();
+  if (s.w <= s.h) return false;                       /* 竖屏不强行旋转 */
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+  return coarse || s.h <= 520;                        /* 触屏，或横屏窄高；桌面正常窗口不打扰 */
+}
+function tryLandscapeFullscreen(force) {
+  if (fsInFlight) return;
+  if (fsElement()) { if (autoFsWanted()) lockLandscape(); return; }
+  if (!force && (fsAttempted || fsOptedOut || !autoFsWanted())) return;
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) { fsAttempted = true; return; }           /* 不支持全屏：靠 dvh 布局，静默 */
+  fsAttempted = true; fsInFlight = true;
+  const done = () => { fsInFlight = false; scheduleRelayout(); };
+  try {
+    const p = req.call(el);
+    if (p && p.then) p.then(() => { if (autoFsWanted()) lockLandscape(); done(); }, done);
+    else setTimeout(() => { if (autoFsWanted()) lockLandscape(); done(); }, 320);
+  } catch (e) { done(); }
+}
+function armFullscreenOnStart() {                     /* 点开始/再来一局：视为新一轮授权 */
+  fsOptedOut = false; fsAttempted = false;
+  tryLandscapeFullscreen(false);
+}
+document.addEventListener('pointerdown', e => {
+  if (e.isPrimary === false) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+  tryLandscapeFullscreen(false);
+}, { capture: true, passive: true });
+document.addEventListener('fullscreenchange', () => {
+  const on = !!fsElement();
+  if (on) { fsWasOn = true; if (autoFsWanted()) lockLandscape(); }
+  else if (fsWasOn) { fsWasOn = false; fsOptedOut = true; fsAttempted = true; }
+  scheduleRelayout();
+  setTimeout(scheduleRelayout, 260);
+});
+document.addEventListener('webkitfullscreenchange', () => scheduleRelayout());
+window.addEventListener('resize', scheduleRelayout);
+window.addEventListener('orientationchange', () => {
+  fsAttempted = false;                                /* 新方向：转到横屏后首次点击可再触发 */
+  scheduleRelayout();
+  setTimeout(scheduleRelayout, 240);
+  setTimeout(scheduleRelayout, 540);
+});
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', scheduleRelayout);
+  window.visualViewport.addEventListener('scroll', scheduleRelayout);
+}
+syncAppSize();
+
 /* 画布 */
 const cv=$('#game'), ctx=cv.getContext('2d');
 let CW=0, CH=0, DPR=1;
 let VIS=1; /* 视觉缩放：手机竖屏缩小角色/怪物，缓解拥挤 */
 function resize(){
-  DPR=Math.min(2, window.devicePixelRatio||1);
-  CW=window.innerWidth; CH=window.innerHeight;
+  const dpr=Math.min(2, window.devicePixelRatio||1);
+  const s=viewportSize();
+  if(s.w===CW && s.h===CH && dpr===DPR && cv.width) return;
+  DPR=dpr; CW=s.w; CH=s.h;
   VIS = (CW<=520 && CH>CW) ? 0.72 : (CW<=760 ? 0.85 : 1);
   cv.width=Math.round(CW*DPR); cv.height=Math.round(CH*DPR);
   cv.style.width=CW+'px'; cv.style.height=CH+'px';
@@ -1246,6 +1363,30 @@ function banner(a,b){const el=$('#banner');$('#bannerT').textContent=a;$('#banne
 
 /* 游戏状态 */
 let G=null;
+/* ---- 屏幕常亮（Wake Lock）：游戏进行中保持亮屏；不支持/失败静默跳过 ---- */
+let wakeLock=null, wakeLockOn=false, wakeLockReq=false;
+function acquireWakeLock(){
+  wakeLockOn=true;
+  if(wakeLock||wakeLockReq||!('wakeLock' in navigator)) return;
+  wakeLockReq=true;
+  try{
+    navigator.wakeLock.request('screen').then(lock=>{
+      wakeLockReq=false;
+      if(!wakeLockOn){ try{ const p=lock.release(); if(p&&p.catch)p.catch(()=>{}); }catch(e){} return; }
+      wakeLock=lock;
+      lock.addEventListener('release',()=>{ if(wakeLock===lock)wakeLock=null; });
+    }).catch(()=>{ wakeLockReq=false; });
+  }catch(e){ wakeLockReq=false; }
+}
+function releaseWakeLock(){
+  wakeLockOn=false;
+  const lock=wakeLock; wakeLock=null;
+  if(lock){ try{ const p=lock.release(); if(p&&p.catch)p.catch(()=>{}); }catch(e){} }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible' && (G && !G.finished && G.phase !== 'over' && G.modal !== 'pause')) acquireWakeLock();
+});
+
 function newGame(char){
   audio();
   if(char!=='swift')char='swift'; /* 守护者已移除，统一使用唯一主角 */
@@ -1283,6 +1424,7 @@ function newGame(char){
   if(G.endless) banner('无尽模式','不断刷怪 · 每 2 分钟怪物 ×1.2 · 20 分钟封顶');
   else banner('第 1 关','生存 '+LV_DUR[0]+' 秒，BOSS 将至');
   renderSkillBar(); updateHud(); renderWeaponBar();
+  acquireWakeLock();
 }
 function applyTestMode(){
   G.weapons={};
@@ -2753,10 +2895,11 @@ function closeModal(){
   /* 答题/强化/升级窗口关掉后给 0.8 秒缓冲,避免一回到画面就挨打 */
   if(G.phase==='play'&&(G.modal==='quiz'||G.modal==='upgrade'||G.modal==='levelup'))G.invuln=Math.max(G.invuln,0.8);
   G.modal=''; G._quizDone=false; hideAll();
+  if(G.phase==='play') acquireWakeLock();
 }
-$('#btnPause').addEventListener('click',()=>{ if(!G||G.modal||G.phase!=='play')return; G.modal='pause'; show('pauseScreen'); });
+$('#btnPause').addEventListener('click',()=>{ if(!G||G.modal||G.phase!=='play')return; G.modal='pause'; show('pauseScreen'); releaseWakeLock(); });
 $('#btnResume').addEventListener('click',()=>closeModal());
-$('#btnQuit').addEventListener('click',()=>{ closeModal(); G=null; CAMFIX=null; show('menu'); renderMenu(); });
+$('#btnQuit').addEventListener('click',()=>{ closeModal(); G=null; CAMFIX=null; releaseWakeLock(); show('menu'); renderMenu(); });
 $('#btnRevive').addEventListener('click',doRevive);
 $('#btnReviveQuit').addEventListener('click',()=>{ if(!G)return; gameOver(); });
 
@@ -3132,9 +3275,11 @@ function doRevive(){
     banner('续关成功','属性与武器保持不变 · 满血复活');
   }
   renderWeaponBar(); updateHud();
+  acquireWakeLock();
 }
 function winGame(){ if(G.finished)return;G.finished=true;G.phase='over';G.modal='result';showResult(true,'10 关全部通关，单词怪被你清空了！'); }
 function showResult(win,sub){
+  releaseWakeLock();
   if(!G.fun){
     if(G.endless){
       META.endlessBest=Math.max(META.endlessBest||0,Math.floor(G.time));
@@ -4026,9 +4171,9 @@ function renderMenu(){
 $('#charRow').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;META.char=b.dataset.c;saveMeta();renderMenu();});
 $('#diffRow').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;META.diff=b.dataset.d;saveMeta();renderMenu();});
 $('#modeRow').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;META.mode=b.dataset.m;saveMeta();renderMenu();});
-$('#btnStart').addEventListener('click',()=>{newGame(META.char);});
-$('#btnAgain').addEventListener('click',()=>{newGame(META.char);});
-$('#btnHome').addEventListener('click',()=>{G=null;hideAll();show('menu');renderMenu();});
+$('#btnStart').addEventListener('click',()=>{armFullscreenOnStart();newGame(META.char);});
+$('#btnAgain').addEventListener('click',()=>{armFullscreenOnStart();newGame(META.char);});
+$('#btnHome').addEventListener('click',()=>{G=null;releaseWakeLock();hideAll();show('menu');renderMenu();});
 $('#btnTestMode').addEventListener('click',()=>{ ENTMODE=!ENTMODE; if(ENTMODE)FUNMODE=false; toast(ENTMODE?'娱乐模式已开启：无需答题（正常开局，不送满属性）':'娱乐模式已关闭'); renderMenu(); });
 function openFunScreen(){ $('#funPwd').value=''; $('#funMsg').textContent=''; show('funScreen'); setTimeout(()=>{try{$('#funPwd').focus();}catch(e){}},120); }
 function submitFunPwd(){

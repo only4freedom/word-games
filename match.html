@@ -7,7 +7,8 @@
 <title>单词对对碰 · 人教五上</title>
 <style>
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;padding:0}
+:root{--app-w:100vw;--app-h:100vh;--app-h:100dvh}
+html,body{height:100vh;height:100dvh;height:var(--app-h);margin:0;padding:0}
 html{overflow:hidden;overscroll-behavior:none}
 body{
   background:#070b1a;color:#eef4ff;overflow:hidden;
@@ -19,7 +20,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;padding:0;curs
 .hidden{display:none!important}
 
 /* ---------- 背景 ---------- */
-#bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+#bg{position:fixed;top:0;left:0;width:100vw;width:var(--app-w);height:100vh;height:100dvh;height:var(--app-h);z-index:0;overflow:hidden;pointer-events:none;
   background:
     radial-gradient(70vw 55vh at 10% 8%, rgba(56,189,248,.18), transparent 62%),
     radial-gradient(60vw 55vh at 92% 18%, rgba(251,113,133,.15), transparent 62%),
@@ -40,7 +41,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;padding:0;curs
 }
 @keyframes drift{from{transform:translate3d(-1.5%,-1%,0) scale(1)}to{transform:translate3d(1.5%,1%,0) scale(1.06)}}
 
-#app{position:fixed;inset:0;z-index:1}
+#app{position:fixed;top:0;left:0;width:100vw;width:var(--app-w);height:100vh;height:100dvh;height:var(--app-h);z-index:1}
 
 /* ---------- 游戏区 ---------- */
 #game{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px}
@@ -287,7 +288,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;padding:0;curs
 .pcard .rbtns .btn{height:46px;font-size:15px}
 
 #vocabModal{z-index:75;background:rgba(4,8,20,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.vcard{width:min(900px,96vw);max-height:88vh;margin:auto;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;
+.vcard{width:min(900px,96vw);max-height:88vh;max-height:88dvh;max-height:calc(var(--app-h)*.88);margin:auto;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;
   background:linear-gradient(180deg,rgba(21,33,72,.98),rgba(10,17,40,.98));
   border:1px solid rgba(150,180,255,.22);box-shadow:0 30px 90px rgba(0,0,0,.6);animation:cardIn .3s ease}
 .vhead{flex:none;display:flex;align-items:center;gap:10px;padding:15px 20px;border-bottom:1px solid rgba(140,175,255,.14);flex-wrap:wrap}
@@ -308,7 +309,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;padding:0;curs
 .vitem span{color:#b7c7e6}
 
 /* ---------- 粒子层 ---------- */
-#fx{position:fixed;inset:0;z-index:45;pointer-events:none;width:100vw;height:100vh}
+#fx{position:fixed;top:0;left:0;z-index:45;pointer-events:none;width:100vw;width:var(--app-w);height:100vh;height:100dvh;height:var(--app-h)}
 
 @media (max-width:860px){
   .brand small{display:none}
@@ -384,6 +385,18 @@ button{font-family:inherit;color:inherit;background:none;border:0;padding:0;curs
   #topbar .brand b{display:none}
   #topbar .tools{gap:5px}
   #topbar .tbtn{padding:0 6px}
+}
+/* 横屏窄高（手机横屏+地址栏）：收紧顶栏/分区，给棋盘留高；弹窗按可见高限高可滚动 */
+@media (orientation:landscape) and (max-height:500px){
+  #game{padding:6px max(8px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:6px}
+  #topbar{height:40px;padding:0 8px;gap:7px;border-radius:13px}
+  .zone{padding:7px;border-radius:14px}
+  .zh{height:28px;gap:5px}.pbadge{height:21px;min-width:28px;font-size:11px;padding:0 5px}
+  .pstat b{font-size:17px}.prog{margin:2px 2px 4px;height:4px}#board{gap:7px}
+  .overlay{padding:6px}.card{padding:10px 18px 9px}.card h1{font-size:32px;margin:3px 0 2px}
+  .rows{margin-top:6px;gap:4px}.frow{min-height:29px}.seg button,.unit,.namebox{height:28px}
+  .startRow{margin-top:6px}.btn.big,.startRow .btn.ghost{height:40px}.credit{display:none}
+  .vcard{max-height:calc(var(--app-h) - 12px)}.pcard,.rcard{max-height:calc(var(--app-h) - 12px);overflow-y:auto}
 }
 </style>
 </head>
@@ -687,6 +700,31 @@ function saveCfg() { try { localStorage.setItem(LS, JSON.stringify(CFG)); } catc
 
 const G = { phase: 'idle', cfg: null, players: [], elapsed: 0, lastT: 0, token: 0, deck: [], waves: [], events: [], lastTick: -1, winner: null };
 
+/* ---- 屏幕常亮（Wake Lock）：游戏进行中保持亮屏；不支持/失败静默跳过 ---- */
+let wakeLock=null, wakeLockOn=false, wakeLockReq=false;
+function acquireWakeLock(){
+  wakeLockOn=true;
+  if(wakeLock||wakeLockReq||!('wakeLock' in navigator)) return;
+  wakeLockReq=true;
+  try{
+    navigator.wakeLock.request('screen').then(lock=>{
+      wakeLockReq=false;
+      if(!wakeLockOn){ try{ const p=lock.release(); if(p&&p.catch)p.catch(()=>{}); }catch(e){} return; }
+      wakeLock=lock;
+      lock.addEventListener('release',()=>{ if(wakeLock===lock)wakeLock=null; });
+    }).catch(()=>{ wakeLockReq=false; });
+  }catch(e){ wakeLockReq=false; }
+}
+function releaseWakeLock(){
+  wakeLockOn=false;
+  const lock=wakeLock; wakeLock=null;
+  if(lock){ try{ const p=lock.release(); if(p&&p.catch)p.catch(()=>{}); }catch(e){} }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible' && (G.phase === 'count' || G.phase === 'play')) acquireWakeLock();
+});
+
+
 /* ============================================================
    音效（WebAudio 实时合成，无外部音频）
    ============================================================ */
@@ -740,14 +778,115 @@ function sfxPkAdd() { note(783.99, 0, 0.12, 'square', 0.05); note(987.77, 0.09, 
 function sfxPkNo() { note(311.13, 0, 0.12, 'triangle', 0.07); note(246.94, 0.1, 0.14, 'triangle', 0.06); }
 
 /* ============================================================
+   移动浏览器地址栏适配 + 横屏全屏
+   - 布局高 = 100dvh（fallback 100vh），JS 再用 visualViewport
+     把 --app-h/--app-w 同步为真实可见尺寸，地址栏伸缩时
+     内容跟着可见区走，不被压缩到地址栏底下/截断。
+   - 横屏 + 触屏（或横屏窄高）时，开始游戏/首次点击即
+     requestFullscreen 并锁定横屏；失败（如 iPhone Safari
+     不支持元素全屏）静默降级为 dvh 布局，不卡游戏。
+   - 桌面端（细指针且高度不窄）不自动全屏；竖屏不强行
+     旋转（保留竖屏玩法），转到横屏后首次点击再触发。
+   - 用户主动退出全屏后本局不再反复强弹，下次点开始再试。
+   ============================================================ */
+function viewportSize() {
+  const vv = window.visualViewport;
+  return {
+    w: Math.round(vv ? vv.width : window.innerWidth),
+    h: Math.round(vv ? vv.height : window.innerHeight)
+  };
+}
+let appW = 0, appH = 0;
+function syncAppSize() {
+  const s = viewportSize();
+  if (s.w === appW && s.h === appH) return false;
+  appW = s.w; appH = s.h;
+  document.documentElement.style.setProperty('--app-w', s.w + 'px');
+  document.documentElement.style.setProperty('--app-h', s.h + 'px');
+  return true;
+}
+let relayoutRaf = 0;
+function scheduleRelayout() {
+  syncAppSize();
+  if (relayoutRaf) return;
+  relayoutRaf = requestAnimationFrame(() => {
+    relayoutRaf = 0;
+    syncAppSize();
+    resizeFx();
+    if (typeof G !== 'undefined' && G.players) { applyOpp(); G.players.forEach(p => { if (p.el) fitZone(p); }); }
+  });
+}
+let fsAttempted = false, fsInFlight = false, fsOptedOut = false, fsWasOn = false;
+function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function lockLandscape() {
+  try {
+    const o = screen.orientation;
+    if (o && o.lock) { const p = o.lock('landscape'); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) {}
+}
+function autoFsWanted() {
+  const s = viewportSize();
+  if (s.w <= s.h) return false;                       /* 竖屏不强行旋转 */
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+  return coarse || s.h <= 520;                        /* 触屏，或横屏窄高；桌面正常窗口不打扰 */
+}
+function tryLandscapeFullscreen(force) {
+  if (fsInFlight) return;
+  if (fsElement()) { if (autoFsWanted()) lockLandscape(); return; }
+  if (!force && (fsAttempted || fsOptedOut || !autoFsWanted())) return;
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) { fsAttempted = true; return; }           /* 不支持全屏：靠 dvh 布局，静默 */
+  fsAttempted = true; fsInFlight = true;
+  const done = () => { fsInFlight = false; scheduleRelayout(); };
+  try {
+    const p = req.call(el);
+    if (p && p.then) p.then(() => { if (autoFsWanted()) lockLandscape(); done(); }, done);
+    else setTimeout(() => { if (autoFsWanted()) lockLandscape(); done(); }, 320);
+  } catch (e) { done(); }
+}
+function armFullscreenOnStart() {                     /* 点开始/再来一局：视为新一轮授权 */
+  fsOptedOut = false; fsAttempted = false;
+  tryLandscapeFullscreen(false);
+}
+document.addEventListener('pointerdown', e => {
+  if (e.isPrimary === false) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.closest && t.closest('#btnFull')))) return;
+  tryLandscapeFullscreen(false);
+}, { capture: true, passive: true });
+document.addEventListener('fullscreenchange', () => {
+  const on = !!fsElement();
+  if (on) { fsWasOn = true; if (autoFsWanted()) lockLandscape(); }
+  else if (fsWasOn) { fsWasOn = false; fsOptedOut = true; fsAttempted = true; }
+  scheduleRelayout();
+  setTimeout(scheduleRelayout, 260);
+});
+document.addEventListener('webkitfullscreenchange', () => scheduleRelayout());
+window.addEventListener('resize', scheduleRelayout);
+window.addEventListener('orientationchange', () => {
+  fsAttempted = false;                                /* 新方向：转到横屏后首次点击可再触发 */
+  scheduleRelayout();
+  setTimeout(scheduleRelayout, 240);
+  setTimeout(scheduleRelayout, 540);
+});
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', scheduleRelayout);
+  window.visualViewport.addEventListener('scroll', scheduleRelayout);
+}
+syncAppSize();
+
+/* ============================================================
    Canvas 粒子（消除爆散 / 清空星爆 / 胜利彩带）
    ============================================================ */
 const fxCanvas = $('#fx');
 const fctx = fxCanvas.getContext('2d');
 let DPR = 1, FXW = 0, FXH = 0, parts = [], fxRaf = 0, fxLast = 0;
 function resizeFx() {
-  DPR = Math.min(2, window.devicePixelRatio || 1);
-  FXW = window.innerWidth; FXH = window.innerHeight;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const s = viewportSize();
+  if (s.w === FXW && s.h === FXH && dpr === DPR && fxCanvas.width) return;
+  DPR = dpr; FXW = s.w; FXH = s.h;
   fxCanvas.width = Math.round(FXW * DPR); fxCanvas.height = Math.round(FXH * DPR);
   fxCanvas.style.width = FXW + 'px'; fxCanvas.style.height = FXH + 'px';
 }
@@ -988,6 +1127,7 @@ nameListEl.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') { e.preventDefault(); $('#btnStart').click(); }
 });
 $('#btnStart').addEventListener('click', () => {
+  armFullscreenOnStart();
   $$('#nameList input').forEach(inp => { CFG.names[+inp.dataset.pi] = inp.value.slice(0, 8); });
   saveCfg(); initAudio(); startMatch();
 });
@@ -1054,6 +1194,7 @@ function startMatch() {
   $('#hudmid').classList.remove('urgent');
   updateTopHud(true);
   G.phase = 'count';
+  acquireWakeLock();
   runCountdown();
 }
 function fillZoneAllFit() {
@@ -1295,6 +1436,7 @@ function processEvents() {
 function finishMatch(winner) {
   if (G.phase === 'over') return;
   G.phase = 'over'; G.token++; G.events = []; G.winner = winner || null;
+  releaseWakeLock();
   const rows = G.players.slice().sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     if (winner) { if (a.i === winner.i) return -1; if (b.i === winner.i) return 1; }
@@ -1396,6 +1538,7 @@ function gameLoop(ts) {
 function pauseGame() {
   if (G.phase !== 'play') return;
   G.phase = 'pause'; G.lastT = 0;
+  releaseWakeLock();
   pauseEl.classList.remove('hidden');
   const lab = $('#btnPause span'); if (lab) lab.textContent = '继续';
 }
@@ -1403,10 +1546,12 @@ function resumeGame() {
   if (G.phase !== 'pause') return;
   pauseEl.classList.add('hidden');
   G.phase = 'play'; G.lastT = 0;
+  acquireWakeLock();
   const lab = $('#btnPause span'); if (lab) lab.textContent = '暂停';
 }
 function quitToStart() {
   G.token++; G.phase = 'idle'; G.events = []; G.lastT = 0; G.players = []; G.winner = null;
+  releaseWakeLock();
   parts.length = 0;
   cdEl.classList.add('hidden'); cdEl.classList.remove('split'); cdEl.innerHTML = '';
   pauseEl.classList.add('hidden'); resultEl.classList.add('hidden'); vocabEl.classList.add('hidden');
@@ -1428,11 +1573,12 @@ $('#btnSound').addEventListener('click', () => {
   CFG.sound = !CFG.sound; saveCfg(); updateSoundUI();
   if (CFG.sound) { initAudio(); sfxSelect(); }
 });
-$('#btnFull').addEventListener('click', async () => {
-  try {
-    if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
-    else await document.exitFullscreen();
-  } catch (e) {}
+$('#btnFull').addEventListener('click', () => {
+  if (fsElement()) {
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    const ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if (ex) { try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  } else { fsOptedOut = false; fsAttempted = false; tryLandscapeFullscreen(true); }
 });
 document.addEventListener('fullscreenchange', () => {
   const b = $('#btnFull');
@@ -1448,7 +1594,7 @@ $('#btnQuit').addEventListener('click', () => {
 });
 $('#btnResume').addEventListener('click', resumeGame);
 $('#btnPauseQuit').addEventListener('click', quitToStart);
-$('#btnAgain').addEventListener('click', () => { resultEl.classList.add('hidden'); startMatch(); });
+$('#btnAgain').addEventListener('click', () => { armFullscreenOnStart(); resultEl.classList.add('hidden'); startMatch(); });
 $('#btnBack').addEventListener('click', quitToStart);
 
 /* ---------- 键盘 / 切后台 ---------- */
