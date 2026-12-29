@@ -185,6 +185,8 @@ input{font-family:inherit}
 .pause-btn{width:30px;height:30px;border-radius:50%;background:rgba(18,22,52,.85);border:1px solid rgba(160,175,255,.3);display:flex;align-items:center;justify-content:center;color:#dfe5ff;pointer-events:auto;touch-action:manipulation;flex:none}
 .pause-btn svg{width:10px;height:10px;fill:currentColor}
 .pause-btn:active{transform:scale(.93)}
+.watch-btn{height:30px;padding:0 10px;border-radius:999px;background:linear-gradient(135deg,rgba(90,92,242,.9),rgba(156,77,255,.9));border:1px solid rgba(255,255,255,.35);color:#fff;font-size:11px;font-weight:900;pointer-events:auto;touch-action:manipulation;flex:none;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+.watch-btn:active{transform:scale(.94)}
 .timer{display:flex;align-items:baseline;gap:4px;background:rgba(10,12,32,.88);border:1px solid rgba(160,175,255,.3);border-radius:999px;padding:2px 12px 2px 10px;min-width:0;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)}
 .timer small{font-size:9px;color:var(--muted);font-weight:800;letter-spacing:.3px;white-space:nowrap}
 .timer b{font-family:var(--font-num);font-size:19px;font-weight:900;line-height:1.22;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.1px}
@@ -632,6 +634,7 @@ input{font-family:inherit}
         <div class="set-row toggles">
           <label class="switch"><input type="checkbox" id="sfxChk" checked><i></i><span>音效</span></label>
           <label class="switch" id="flipWrap"><input type="checkbox" id="flipChk"><i></i><span>右侧面板倒置<small>P2 · 面对面玩</small></span></label>
+          <label class="switch"><input type="checkbox" id="watchChk"><i></i><span>欣赏模式<small>自动答题 · 双人自跳</small></span></label>
         </div>
 
         <button class="start-btn" id="startBtn" type="button">
@@ -650,6 +653,7 @@ input{font-family:inherit}
       <div id="hud">
         <div class="hud-p p1"><span class="hud-dot"></span><span class="hud-name" id="hudName0">玩家1</span><b class="hud-score" id="hudScore0">0</b></div>
         <div class="hud-mid">
+          <button class="watch-btn hidden" id="watchBtn" type="button" title="点击关闭欣赏模式，恢复手动答题">欣赏中 ✕</button>
           <button class="pause-btn" id="pauseBtn" type="button" aria-label="暂停"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="5" height="18" rx="1.5"/><rect x="14" y="3" width="5" height="18" rx="1.5"/></svg></button>
           <div class="timer" id="timerBox"><small id="timerTag">剩余</small><b id="timerTxt">03:00</b></div>
           <div class="vol-pill" id="volPill" title="音乐音量">
@@ -905,14 +909,14 @@ const SINGLES = WORDS.filter(w => w.single);
    选择本地歌曲时，对局时长改为歌曲播放时长。
    ============================================================ */
 const K_CFG='wdt_cfg_v1', K_BEST='wdt_best_v1';
-const DEF_CFG = { mode:'versus', flip:false, sfx:true, names:['玩家1','玩家2'], units:[1,2,3,4,5,6], musicVol:0.78 };
+const DEF_CFG = { mode:'versus', flip:false, sfx:true, watch:false, names:['玩家1','玩家2'], units:[1,2,3,4,5,6], musicVol:0.78 };
 function loadCfg(){
   const c = Object.assign({}, DEF_CFG, { names: DEF_CFG.names.slice(), units: DEF_CFG.units.slice() });
   try{
     const o = JSON.parse(localStorage.getItem(K_CFG) || 'null');
     if (o && typeof o === 'object') {
       if (o.mode === 'versus' || o.mode === 'solo') c.mode = o.mode;
-      c.flip = !!o.flip; c.sfx = o.sfx !== false;
+      c.flip = !!o.flip; c.sfx = o.sfx !== false; c.watch = !!o.watch;
       if (Array.isArray(o.names)) { c.names[0] = String(o.names[0]||'').slice(0,6); c.names[1] = String(o.names[1]||'').slice(0,6); }
       if (Array.isArray(o.units)) {
         const us = []; for (const u of o.units) { const n = +u; if (n >= 1 && n <= 6 && us.indexOf(n) < 0) us.push(n); }
@@ -2269,7 +2273,7 @@ function preparePaneForCountdown(pl){
   ['locked','shake','wrongflash'].forEach(c => d.root.classList.remove(c));
   hideFeedback(pl);
   pl.q = null; pl.phase = 'idle'; pl.combo = 0; pl.score = 0; pl.ok = 0; pl.x = 0; pl.attempts = 0; pl.timeSum = 0; pl.timeN = 0;
-  pl.answer = []; pl.prevEn = ''; pl.deck = []; pl.anim = null; pl.qT0 = 0;
+  pl.answer = []; pl.prevEn = ''; pl.deck = []; pl.anim = null; pl.qT0 = 0; pl._autoQ = null; pl._autoNext = 0;
   pl._combo = 0; pl._fxTick = -1;
   d.slots.className = 'slots'; d.slots.innerHTML = ''; d.tiles.innerHTML = ''; d.tiles.classList.remove('reveal');
   d.cn.textContent = '准备开跳…'; d.cn.style.fontSize = '';
@@ -2376,9 +2380,35 @@ function judgeWrong(pl, now){
   updateCombo(pl, false); updateScore(pl, true); updateSoloStat(pl);
   shakePane(pl); sfxWrong();
 }
+/* 欣赏模式：自动按正确顺序点字母块，走与手动完全相同的 onTile→判定→起舞/连击逻辑。
+   每题先停顿 0.45~0.85s 再逐字输入，总用时约 1.3~2.8s（PERFECT/GREAT 混合），不秒答。 */
+function autoAnswer(pl){
+  if(!G.watch || pl.phase !== 'active' || !pl.q) return;
+  const q = pl.q, now = gNow();
+  if(pl._autoQ !== q){
+    pl._autoQ = q;
+    const target = rnd(1.3, 2.8);
+    pl._autoStep = Math.max(0.16, Math.min(0.42, target / Math.max(1, q.letters.length)));
+    pl._autoNext = now + rnd(0.45, 0.85);
+    return;
+  }
+  if(now < pl._autoNext) return;
+  const need = q.correct[q.answer.length];
+  if(!need) return;
+  const ti = q.tiles.findIndex((tl, i) => tl.ch === need && q.answer.indexOf(i) < 0);
+  if(ti < 0) return;
+  pl._autoNext = now + pl._autoStep * rnd(0.8, 1.25);
+  onTile(pl, ti);
+}
+function setWatch(on){
+  G.watch = !!on; S.watch = !!on; saveCfg();
+  const b = $('#watchBtn'); if(b) b.classList.toggle('hidden', !G.watch);
+  const c = $('#watchChk'); if(c) c.checked = !!on;
+}
 function tickPlayers(){
   for(const pl of (G.players || [])){
     if(G.view !== 'playing') break;
+    autoAnswer(pl);
     if(pl.phase === 'resolved' && G.clock >= pl.resolveUntil){
       // 只在拼错时进入：懊恼结束后回待机并出下一题
       if(pl.anim && pl.anim.move === 'stumble' && G.clock >= pl.anim.t0 + (pl.anim.dur || 1.1)) pl.anim = null;
@@ -2474,7 +2504,7 @@ function startGame(){
   S.names[1] = (S.names[1] || '').trim().slice(0, 6) || '玩家2';
   saveCfg();
   closeModal(); $('#pause').classList.add('hidden'); $('#result').classList.add('hidden'); $('#result').innerHTML = ''; $('#menu').classList.add('hidden'); $('#stage').classList.remove('hidden');
-  G.mode = S.mode; G.duration = SONG_DUR; G.songMode = true; G.clock = 0; G.pausedTotal = 0; G.pausedAt = 0; G.pausedClock = 0; G.endReason = ''; G.finalElapsed = 0; G.view = 'countdown'; G._songAligned = false;
+  G.mode = S.mode; G.watch = !!S.watch; G.duration = SONG_DUR; G.songMode = true; G.clock = 0; G.pausedTotal = 0; G.pausedAt = 0; G.pausedClock = 0; G.endReason = ''; G.finalElapsed = 0; G.view = 'countdown'; G._songAligned = false;
   G.units = (S.units && S.units.length ? S.units.slice() : [1,2,3,4,5,6]).sort((a,b) => a - b);
   G.posCache = {}; G.hitAt = 0; G.lastResult = null;
   const token = ++G.countdownToken;
@@ -2485,6 +2515,7 @@ function startGame(){
   $('#game').classList.toggle('solo', G.mode === 'solo');
   buildPlayers();
   updateLayout();
+  $('#watchBtn').classList.toggle('hidden', !G.watch);
   $('#timerBox').classList.remove('low');
   $('#timerTag').textContent = '剩余';
   $('#timerTxt').textContent = fmtClock(Math.ceil(G.duration));
@@ -2616,10 +2647,12 @@ function renderMenu(){
   $('#namesRow').classList.toggle('hidden', !vs);
   $('#practiceNote').classList.toggle('hidden', vs);
   $('#flipWrap').classList.toggle('hidden', !vs);
-  $('#sfxChk').checked = !!S.sfx; $('#flipChk').checked = !!S.flip;
-  $('#startTxt').textContent = vs ? '开始双人对战' : '开始单人练习';
+  $('#sfxChk').checked = !!S.sfx; $('#flipChk').checked = !!S.flip; $('#watchChk').checked = !!S.watch;
+  $('#startTxt').textContent = S.watch ? '开始欣赏' : (vs ? '开始双人对战' : '开始单人练习');
   $('#startBtn').classList.toggle('solo', !vs);
-  $('#startNote').textContent = vs
+  $('#startNote').textContent = S.watch
+    ? '欣赏模式 · 双人自动拼词答题、连击照涨、跟着整首歌跳到底 · 游戏中点「欣赏中 ✕」随时恢复手动'
+    : vs
     ? '看中文拼单词 · 拼完自动判定 · 答对立刻跟着歌起舞，连续答对连续跳，拼错就停下'
     : '单人练习 · 含短语题 · 键盘 A–Z 直接打字更快 · 答对跟歌起舞，连答对连跳 · 可随时「结束练习」结算';
   const n0 = $('#name0'), n1 = $('#name1');
@@ -2647,6 +2680,7 @@ function openHelp(){
     '<div class="ru"><span class="n">3</span><div><b>跳舞规则：</b>舞步就是这首歌<b>当前时间点</b>对应的动作——每次答对，舞者从歌曲当下的进度起舞 <em>5.6 秒</em>；窗口内继续答对就无缝续跳（再续 5.6 秒），一直对就一直跳。答错，或者停手超过时间没再答对，舞者就停下站回待机；之后答对会从歌曲<b>当时的进度</b>接着跳（不会倒回前面重跳）。</div></div>' +
     '<div class="ru"><span class="n">4</span><div><b>得分与模式：</b>答对 +100，连击每多一题再 +5（封顶 +50）。双人左右分屏各拼各的互不影响，单人练习含短语题、可随时结束结算。开始页可选 <b>U1–U6 单元</b>（可多选，只抽中这些单元的单词）；游戏中右上角滑块可调<b>音乐音量</b>。伴奏固定为《恋愛サーキュレーション（off vocal）》，整首约 4 分 15 秒，歌曲播完自动结算。</div></div>' +
     '<div class="ru"><span class="n">5</span><div><b>操作：</b>触屏直接点字母块与退格；<b>单人练习可直接用键盘打字</b>——按 <span class="k">A–Z</span> 拼写、<span class="k">Backspace</span> 退格（接外接键盘更快，中文输入法开着也能打）；<span class="k">Esc</span> 暂停或继续（双人模式也可按 <span class="k">P</span> 暂停，单人模式 P 是普通字母）；电脑端请横屏全屏游玩。</div></div>' +
+    '<div class="ru"><span class="n">6</span><div><b>欣赏模式：</b>开始页打开开关即双人自动拼词答题，不用动手，舞者连跳整首歌、分数连击照涨；游戏中点顶部「欣赏中 ✕」随时关掉恢复手动。</div></div>' +
     '</div><div class="btn-row"><button class="pbtn primary" type="button" data-act="close">知道了，开跳</button></div>';
   openModal(html, { close:closeModal, cancel:closeModal });
 }
@@ -2733,6 +2767,12 @@ function bindEvents(){
   }
   $('#sfxChk').addEventListener('change', e => { S.sfx = !!e.target.checked; saveCfg(); applyVolumes(); if(S.sfx) sfxUi(); });
   $('#flipChk').addEventListener('change', e => { S.flip = !!e.target.checked; saveCfg(); sfxUi(); });
+  $('#watchChk').addEventListener('change', e => {
+    S.watch = !!e.target.checked;
+    if(S.watch && S.mode !== 'versus'){ S.mode = 'versus'; loadDancers(); }
+    saveCfg(); sfxUi(); renderMenu();
+  });
+  $('#watchBtn').addEventListener('click', () => { setWatch(false); toast('欣赏模式已关闭，恢复手动答题'); sfxUi(); });
   $('#helpBtn').addEventListener('click', () => { sfxUi(); openHelp(); });
   $('#startBtn').addEventListener('click', () => { ensureAudio(); sfxUiOk(); startGame(); });
   $('#pauseBtn').addEventListener('click', () => { if(G.view === 'playing') pauseGame('manual'); });
@@ -2757,6 +2797,7 @@ function bindEvents(){
     const pane = e.target.closest('.pane'); if(!pane) return;
     const pl = G.players[+pane.dataset.p]; if(!pl) return;
     if(e.target.closest('.end-btn')){ e.preventDefault(); askEndPractice(); return; }
+    if(G.watch) return;
     if(pl.phase !== 'active') return;
     const tile = e.target.closest('.tile');
     if(tile){ e.preventDefault(); if(tile.classList.contains('used')) return; onTile(pl, +tile.dataset.t); return; }
@@ -2780,6 +2821,7 @@ function bindEvents(){
       if(e.key === 'p' || e.key === 'P' || e.code === 'KeyP'){ e.preventDefault(); pauseGame('manual'); }
       return;
     }
+    if(G.watch) return;
     const pl = G.players && G.players[0]; if(!pl || pl.phase !== 'active' || !pl.q) return;
     if(e.key === 'Backspace' || e.code === 'Backspace' || e.keyCode === 8){
       e.preventDefault();
@@ -2813,7 +2855,7 @@ function exposeDebug(){
   window.__wdt = {
     get state(){
       return {
-        view:G.view, mode:G.mode, clock:+G.clock.toFixed(2), stageW:G.stageW, stageH:G.stageH, visW:G.visW,
+        view:G.view, mode:G.mode, watch:!!G.watch, clock:+G.clock.toFixed(2), stageW:G.stageW, stageH:G.stageH, visW:G.visW,
         duration:G.duration === Infinity ? 'inf' : +(+G.duration).toFixed(2), songMode:G.songMode,
         asset:DANCE_READY, assetFail:DANCE_FAIL, models:(window.Dance3D && window.Dance3D.state) ? Object.keys(window.Dance3D.state.models) : [],
         units:(G.units || S.units || []).slice(), vol:+musicVolNow().toFixed(2), mobile:IS_MOBILE, dpr:+VIEW.dpr.toFixed(2), q:VIEW_Q.q,
