@@ -306,7 +306,7 @@
   <div id="meta"></div>
   <div id="beats"></div>
   <canvas id="wave" width="960" height="76" aria-label="实时鼓点声波"></canvas>
-  <div id="mascotWrap"><img id="mascot" alt="麻薯" decoding="async" src="assets/sing-mascot.webp" loading="lazy"></div>
+
 </div>
 
 <div id="bottom">
@@ -343,7 +343,7 @@
   <div id="countTip">准备好了</div>
 </div>
 
-<!-- 音乐为独立文件 assets/sing-bgm.mp3，选中时才加载 -->
+<!-- 音乐为独立文件 assets/sing-bgm.m4a，选中时才加载 -->
 <script>
 'use strict';
 
@@ -1116,7 +1116,7 @@ async function loadDefaultSong(){
   $('btnPlay').disabled=false;
   $('btnPlay').textContent='▶ 开始';
   $('meta').textContent='音乐加载中…可先看词，点「开始」后等音乐就绪';
-  try{ await mountAudio('assets/sing-bgm.mp3'); }catch(e){ console.warn(e); }
+  try{ await mountAudio('assets/sing-bgm.m4a'); }catch(e){ console.warn(e); }
   return true;
 }
 

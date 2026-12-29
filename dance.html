@@ -1063,9 +1063,9 @@ function sfxFinish(win){
 /* ---------- 固定伴奏：恋愛サーキュレーション（off vocal）内嵌 MP3 ---------- */
 const SONG_NAME = '恋愛サーキュレーション（off vocal）';
 const SONG_DUR = 254.707;          // 秒；开播后以音频元数据为准
-let audioEl = null, SONG_URL = null;   // 歌曲为独立文件 assets/dance-song.mp3，边下边播
+let audioEl = null, SONG_URL = null;   // 歌曲为独立文件 assets/dance-song.m4a，边下边播
 
-function prepareSong(){ if(!SONG_URL) SONG_URL = 'assets/dance-song.mp3'; }
+function prepareSong(){ if(!SONG_URL) SONG_URL = 'assets/dance-song.m4a'; }
 /* 音乐音量（游戏内滑块调节，0~1，持久化在 S.musicVol） */
 function musicVolNow(){
   const v = (typeof S !== 'undefined' && S && typeof S.musicVol === 'number') ? S.musicVol : 0.78;
