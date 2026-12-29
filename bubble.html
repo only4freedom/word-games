@@ -421,7 +421,7 @@ const TARGET_ROUNDS = 8, WAVE_THRESHOLD = 12;
 const SPARE = { x: CANNON.x - 74, y: CANNON.y + 26, r: 19 };
 const leverPos = dir => ({ x: CANNON.x + dir * 132, y: CANNON.y + 12 });
 const DIFF = { easy:{ rows:5, press:10, name:"轻松" }, normal:{ rows:6, press:9, name:"标准" }, hard:{ rows:7, press:8, name:"挑战" } };
-const SHOT_SPEED = 980, MAX_DT = 0.05, GRAVITY = 150;
+const SHOT_SPEED = 640, MAX_DT = 0.05, GRAVITY = 150;
 const LS_WRONG = "wbd_wrong", LS_BEST = "wbd_best";
 
 let cfg = { mode:"cn2en", diff:"normal", units:[1,2,3,4,5,6] };
@@ -869,20 +869,15 @@ function drawGlassText(x, y, r, txt, o = {}) {
   for (let i = 0; i < lines.length; i++) { ctx.strokeText(lines[i], x, sy + i * lh, maxW + 6); ctx.fillText(lines[i], x, sy + i * lh, maxW + 6); }
 }
 function drawGlassSphere(x, y, r, pal, rollAngle, txt, opts = {}) {
-  const { special = null, isTarget = false, isMatchHint = false, isCannon = false, isHover = false, flash = 0, scale = 1, label = null, dim = 0 } = opts;
+  const { special = null, isCannon = false, flash = 0, scale = 1, label = null, dim = 0 } = opts;
   if (scale <= 0.05) return;
   const rr = r * scale;
   ctx.save();
   if (dim > 0) ctx.globalAlpha = 1 - dim * 0.55;
   // 接触投影
   ctx.beginPath(); ctx.ellipse(x + 3, y + rr * 0.9, rr * 0.92, rr * 0.3, 0, 0, 6.3); ctx.fillStyle = "rgba(4,2,16,.42)"; ctx.fill();
-  // 光晕
-  if (isMatchHint || isTarget || isHover) {
-    const pulse = 1 + Math.sin(animTime * 0.014) * (isHover ? 0.08 : 0.05);
-    ctx.beginPath(); ctx.arc(x, y, (rr + 5.5) * pulse, 0, 6.3);
-    ctx.strokeStyle = isHover ? "#7dffb0" : "#ffe066"; ctx.lineWidth = isHover ? 3.4 : 3;
-    ctx.shadowColor = isHover ? "#3ddc84" : "#ffd43b"; ctx.shadowBlur = 18; ctx.stroke(); ctx.shadowBlur = 0;
-  } else if (isCannon) {
+  // 光晕（仅炮泡自身，不给场上泡泡任何答案提示）
+  if (isCannon) {
     ctx.beginPath(); ctx.arc(x, y, rr + 3.5, 0, 6.3); ctx.strokeStyle = "rgba(255,226,140,.85)"; ctx.lineWidth = 2; ctx.stroke();
   }
   // 主体
@@ -1153,20 +1148,7 @@ function drawAimGuide(aim) {
     ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
   }
   ctx.shadowBlur = 0;
-  // 落点标记
-  const end = pts[n - 1];
-  const pulse = 1 + Math.sin(animTime * 0.012) * 0.12;
-  ctx.strokeStyle = aim.hitB ? "#ffe066" : "rgba(255,255,255,.8)"; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.arc(end.x, end.y, R * 0.95 * pulse, 0, 6.3); ctx.stroke();
-  if (aim.hitB) {
-    ctx.beginPath(); ctx.arc(end.x, end.y, R * 1.35 * pulse, 0, 6.3); ctx.strokeStyle = "rgba(255,224,102,.5)"; ctx.lineWidth = 1.6; ctx.stroke();
-    // 目标泡泡锁定环：命中该泡泡即答对
-    const tp = cellXY(aim.hitB.c, aim.hitB.r);
-    ctx.setLineDash([5, 6]); ctx.lineDashOffset = -(animTime * 0.03) % 11;
-    ctx.strokeStyle = "rgba(126,255,178,.95)"; ctx.lineWidth = 2.4; ctx.shadowColor = "#3ddc84"; ctx.shadowBlur = 14;
-    ctx.beginPath(); ctx.arc(tp.x, tp.y, R * 1.18 * pulse, 0, 6.3); ctx.stroke();
-    ctx.setLineDash([]); ctx.shadowBlur = 0;
-  }
+  // 不画落点圈/目标锁定环：只给轨迹，命中哪个泡泡由玩家自己判断
   ctx.restore();
 }
 
@@ -1201,11 +1183,10 @@ function draw() {
     if (b.oy) { b.oy += (0 - b.oy) * Math.min(1, 0.16 + pressAnim * 0.3); if (Math.abs(b.oy) < 0.4) b.oy = 0; }
     if (b.scale < 1) b.scale = Math.min(1, b.scale + 0.08);
     const label = labelOfWord(b.word, dir);
-    const isMatch = state === "playing" && !shot && cur && !cur.special && cur.word.en === b.word.en && isExposed(b);
     const fl = b.wrongPop ? Math.max(0, 1 - (animTime - b.wrongPop) / 380) : 0;
     const pal = GEM_PALETTE[b.word.u];
     const sc = b.scale * rowScale(b.r);
-    drawGlassSphere(p.x, p.y + (b.oy || 0), R, pal, null, null, { isMatchHint: isMatch, isTarget: false, isHover: hoverBubble === b && state === "playing" && !shot, flash: fl, scale: sc, label, single: true, dim: 0 });
+    drawGlassSphere(p.x, p.y + (b.oy || 0), R, pal, null, null, { flash: fl, scale: sc, label, single: true, dim: 0 });
   }
   // 冰冻中的泡泡额外叠加霜花
   if (freeze > 0 && state === "playing") {
@@ -1335,8 +1316,8 @@ function step(ts) {
       if (shot.x < R + 4) { shot.x = R + 4; shot.vx = Math.abs(shot.vx); rings.push({ x: shot.x, y: shot.y, r: 4, maxR: 26, col: "#b197fc", life: 0.25, maxLife: 0.25 }); }
       if (shot.x > W - R - 4) { shot.x = W - R - 4; shot.vx = -Math.abs(shot.vx); rings.push({ x: shot.x, y: shot.y, r: 4, maxR: 26, col: "#b197fc", life: 0.25, maxLife: 0.25 }); }
       let hit = null;
-      // 命中判定：泡泡圆与飞行方向相交即命中（与瞄准线算法一致）
-      // 命中判定：泡泡圆与本帧飞行线段相交（与瞄准线射线算法一致）
+      // 命中判定：本子步飞行线段（prev→当前）真正进入泡泡圆才命中，
+      // 不能只看前方有没有泡泡，否则发射首帧就结算、没有飞行过程。
       let bestT = 1e9;
       const sx2 = shot.x - prevX, sy2 = shot.y - prevY;
       const segLen = Math.hypot(sx2, sy2) || 1;
@@ -1344,14 +1325,15 @@ function step(ts) {
       const rr = R * 1.95;
       for (const b of grid) {
         const p = cellXY(b.c, b.r);
-        const ex = p.x - shot.x, ey = p.y - shot.y;
+        const ex = p.x - prevX, ey = p.y - prevY;
         const proj = ex * ux + ey * uy;                 // 沿飞行方向的投影
         const perp = Math.abs(ex * uy - ey * ux);       // 垂直距离
         if (perp >= rr) continue;
         const tEnter = proj - Math.sqrt(Math.max(0, rr * rr - perp * perp));
-        if (tEnter <= 0) { bestT = -1; hit = b; break; } // 已进入
+        if (tEnter > segLen) continue;                  // 本子步还没飞到
         if (tEnter < bestT) { bestT = tEnter; hit = b; }
       }
+      if (hit && bestT > 0) { shot.x = prevX + ux * bestT; shot.y = prevY + uy * bestT; }
       if (hit || shot.y < R + 10) { land(hit); break; }
     }
   }
@@ -1371,7 +1353,7 @@ function leverHit(p) { for (const dir of [-1, 1]) { const lp = leverPos(dir); if
 cv.addEventListener("pointermove", e => {
   const p = pointerPos(e); pointerCached = p;
   if (state !== "playing") return;
-  if (leverDrag && e.pointerId === leverDrag.id) { e.preventDefault(); angle = clampAngle(leverDrag.startAngle + (p.x - leverDrag.startX) * 0.0065 * leverDrag.dir); return; }
+  if (leverDrag && e.pointerId === leverDrag.id) { e.preventDefault(); angle = clampAngle(leverDrag.startAngle + (p.x - leverDrag.startX) * 0.0065); return; }
   if (e.pointerType === "mouse") { if (!shot) aimAt(p); return; }
   if (touchAim && e.pointerId === touchAim.id) { e.preventDefault(); angle = clampAngle(touchAim.startAngle + (p.x - touchAim.startX) * 0.0058); cancelArmed = p.y >= H - 46; }
 }, { passive: false });
