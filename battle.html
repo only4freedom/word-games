@@ -266,6 +266,9 @@ html,body{margin:0;padding:0;height:100vh;height:100dvh;overflow:hidden;backgrou
 .opt .k{flex:0 0 auto;width:19px;height:19px;border-radius:4px;background:#ffffff1a;
   display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:#9db4d6}
 .opt .t{flex:1;min-width:0;word-break:break-word;overflow-wrap:break-word;font-weight:600;letter-spacing:.3px}
+.qword.long{font-size:clamp(14px,2vw,22px);overflow-wrap:break-word}
+.opt.long{font-size:clamp(11px,1.2vw,13.5px)}
+.opt.long .t{overflow-wrap:anywhere}
 .opt:active{transform:scale(.95)}
 @media (hover:hover) and (pointer:fine){
 .p1 .opt:not(.good):not(.bad):hover{border-color:var(--p1l);box-shadow:inset 0 0 0 2px #ff4d4d33}
@@ -860,11 +863,12 @@ body.wx-on .wxtip{display:block}
   </div>
 </div>
 
+<script src="vocab6.js"></script>
 <script>
 /* ==========================================================
    词库：人教 PEP 五年级上册 Unit 1-6（119 词，已核对）
    ========================================================== */
-const DEFAULT_VOCAB = {
+const DEFAULT_VOCAB5 = {
 1:`team|（游戏或运动的）队；组
 player|运动员；参赛选手
 him|他
@@ -990,8 +994,14 @@ before|在……之前
 go hiking|徒步旅行
 bring|带来；取来`,
 };
+const DEFAULT_VOCAB = (window.WORD_GRADE===6 && window.GRADE6_RAW_VOCAB) ? window.GRADE6_RAW_VOCAB : DEFAULT_VOCAB5;
+/* 六上自定义词库用独立 key，保存/重置绝不触碰五上 'wdb_vocab_v2' */
+const VOCAB_LS_KEY = (window.WORD_GRADE===6 && window.GRADE6_RAW_VOCAB) ? 'wdb_vocab6_v1' : 'wdb_vocab_v2';
 
-const UNIT_TITLES = {
+const UNIT_TITLES = (window.WORD_GRADE===6 && window.GRADE6_RAW_VOCAB) ? {
+  1:'U1 旅行与地标', 2:'U2 活动与比赛', 3:'U3 健康与关怀',
+  4:'U4 金钱与购物', 5:'U5 地球与太空', 6:'U6 能源与环保',
+} : {
   1:'U1 团队与运动', 2:'U2 情绪与关心', 3:'U3 星期与课程',
   4:'U4 健康习惯',   5:'U5 食物',       6:'U6 自然与天气',
 };
@@ -1842,10 +1852,10 @@ const sfxSlash    =()=>{ nz({dur:.1,f0:3200,f1:900,g:.09,q:1.2}); swp({type:'tri
 
 /* ---- 词库 ---- */
 function loadVocab(){
-  try{ const r=localStorage.getItem('wdb_vocab_v2'); if(r){const o=JSON.parse(r); if(o&&typeof o==='object') return o;} }catch(e){}
+  try{ const r=localStorage.getItem(VOCAB_LS_KEY); if(r){const o=JSON.parse(r); if(o&&typeof o==='object') return o;} }catch(e){}
   return DEFAULT_VOCAB;
 }
-function saveVocab(v){ try{localStorage.setItem('wdb_vocab_v2',JSON.stringify(v));}catch(e){} }
+function saveVocab(v){ try{localStorage.setItem(VOCAB_LS_KEY,JSON.stringify(v));}catch(e){} }
 function buildPool(){
   const src=S.vocab||DEFAULT_VOCAB, seen=new Set(), out=[];
   S.units.forEach(u=>{
@@ -1920,11 +1930,12 @@ function renderQuestion(pi){
   const p=P[pi], el=p.el, q=p.q;
   el.dir.textContent = q.dir==='e2c'?'选出中文意思':'选出英文单词';
   el.word.textContent = q.prompt;
+  el.word.classList.toggle('long', q.prompt.length>16);
   while(el.opts.firstChild) el.opts.removeChild(el.opts.firstChild);
   const keys=['A','B','C','D'];
   q.opts.forEach((v,i)=>{
     const b=document.createElement('button');
-    b.type='button'; b.className='opt'; b.dataset.i=i;
+    b.type='button'; b.className='opt'+(v.length>16?' long':''); b.dataset.i=i;
     const k=document.createElement('span'); k.className='k'; k.textContent=keys[i];
     const t=document.createElement('span'); t.className='t'; t.textContent=v;
     b.appendChild(k); b.appendChild(t);
@@ -2960,7 +2971,7 @@ $('btnSaveVocab').addEventListener('click',()=>{
 });
 $('btnResetVocab').addEventListener('click',()=>{
   S.vocab=DEFAULT_VOCAB;
-  try{localStorage.removeItem('wdb_vocab_v2');}catch(e){}
+  try{localStorage.removeItem(VOCAB_LS_KEY);}catch(e){}
   $('ta').value=vocabToText(DEFAULT_VOCAB);
   buildPool();
 });

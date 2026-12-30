@@ -351,6 +351,7 @@
 </div>
 
 <!-- 音乐为独立文件 assets/sing-bgm.m4a，选中时才加载 -->
+<script src="vocab6.js"></script>
 <script>
 'use strict';
 
@@ -364,7 +365,7 @@
    4) 画面读 audio.currentTime，和音乐同一把尺子
    ========================================================== */
 
-const WORDS = [
+const WORDS5 = [
   {u:1,en:"team",cn:"（游戏或运动的）队；组",syl:["team"]},
   {u:1,en:"player",cn:"运动员；参赛选手",syl:["play","er"]},
   {u:1,en:"him",cn:"他",syl:["him"]},
@@ -485,6 +486,7 @@ const WORDS = [
   {u:6,en:"go hiking",cn:"徒步旅行",syl:["go","hik","ing"]},
   {u:6,en:"bring",cn:"带来；取来",syl:["bring"]}
 ];
+const WORDS = (window.WORD_GRADE===6 && window.GRADE6_WORDS) ? window.GRADE6_WORDS : WORDS5;
 
 /* 内嵌音乐（仅一首）：对音频做起音包络+梳状对齐实测得到的重拍网格
    barSec = 一小节精确时长（4 拍），off = 第一小节起点（也是第一拍时间），bpm = 240/barSec */
@@ -725,6 +727,8 @@ function buildSchedule(){
   while(bar<limit && sch.length<4000){
     const wi=pick();
     const w=S.list[wi];
+    // 尾部剩余小节连唱1遍都保证不了每音节0.6拍时（如六上10音节短语落在最后1小节），不再塞词，尾巴留给上一个词
+    if(sch.length && (limit-bar)*4 < w.syl.length*MIN_SYL_BEAT) break;
     const span=Math.min(spanFor(w.syl.length), Math.max(1, limit-bar));
     sch.push({wi, span, startBar:bar, reps:S.repsMode});
     bar+=span;

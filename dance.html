@@ -759,6 +759,7 @@ body.low-perf .start-btn::after,body.low-perf .fs-overlay::before,body.low-perf 
 </div>
 </div>
 
+<script src="vocab6.js"></script>
 <script>
 'use strict';
 /* ============================================================
@@ -793,7 +794,7 @@ const ICON = {
 /* ============================================================
    1. 词库（人教 PEP 五年级上册 Unit 1-6，119 词）
    ============================================================ */
-const RAW_VOCAB = {
+const RAW_VOCAB5 = {
 1:`team|（游戏或运动的）队；组
 player|运动员；参赛选手
 him|他
@@ -914,6 +915,7 @@ before|在……之前
 go hiking|徒步旅行
 bring|带来；取来`
 };
+const RAW_VOCAB = (window.WORD_GRADE===6 && window.GRADE6_RAW_VOCAB) ? window.GRADE6_RAW_VOCAB : RAW_VOCAB5;
 const WORDS = [];
 for (const uk of Object.keys(RAW_VOCAB)) {
   RAW_VOCAB[uk].trim().split('\n').forEach(line => {
@@ -2412,7 +2414,7 @@ function buildQuestion(w){
   }
   return { en:w.en, cn:w.cn, slots, letters, tiles, answer:[], correct:letters.join('').toLowerCase() };
 }
-function colsFor(n, solo){ return Math.max(1, n); }
+function colsFor(n, solo){ return n > 12 ? Math.ceil(n / 2) : Math.max(1, n); } // 长短语（六上最长26字母）分2行，fitTiles 按行列算 tile 尺寸
 function fitPrompt(pl){
   const d = pl.dom; if(!pl.q) return;
   const solo = G.mode === 'solo', txt = pl.q.cn || '';

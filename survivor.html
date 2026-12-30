@@ -122,13 +122,15 @@ details.howto p{margin:4px 0 0;font-size:11.5px;color:var(--muted);line-height:1
 #quizScreen .card h2{color:var(--ink);text-shadow:none}
 #quizScreen .tag{background:var(--ver);color:#fff5e6;box-shadow:inset 0 0 0 1px #ffc2a8;border-radius:6px;font-size:12px;font-weight:900}
 #quizScreen .stat{background:transparent;border-color:rgba(138,90,30,.45);color:#6b4a1c}
-.qword{font-family:var(--word);font-size:36px;font-weight:700;text-align:center;letter-spacing:.5px;margin:18px 0 14px;word-break:break-word;line-height:1.25}
+.qword{font-family:var(--word);font-size:36px;overflow-wrap:break-word;font-weight:700;text-align:center;letter-spacing:.5px;margin:18px 0 14px;word-break:break-word;line-height:1.25}
 .qword:after{content:"";display:block;width:120px;height:9px;margin:10px auto 0;background:linear-gradient(90deg,transparent,var(--brass-lo) 30% 70%,transparent) center/100% 2px no-repeat,radial-gradient(circle,var(--ver) 0 3px,var(--brass-lo) 3.5px 4.5px,transparent 5px) center/10px 10px no-repeat}
 .qhint{text-align:center;color:#a2451f;font-family:var(--word);font-size:21px;letter-spacing:3px;font-weight:700;margin:10px 0}
+.qword.long{font-size:26px}
+#quizChoices .choice.long{font-size:15px;line-height:1.35}
 .choices{display:grid;gap:10px;margin-top:6px}
 .choice{min-height:52px;border-radius:13px;background:linear-gradient(#323a88,#232866);border:2.5px solid var(--ink);box-shadow:inset 0 0 0 1px rgba(180,184,224,.25),0 3px 0 var(--ink);padding:10px 13px;text-align:left;font-size:15px;font-weight:600}
 .choice:active{transform:translateY(2px)}
-#quizChoices .choice{text-align:center;font-family:var(--word);font-size:18px;font-weight:700;color:var(--ink);background:linear-gradient(#fffaeb,#f3e3b8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 3px 0 var(--brass-lo)}
+#quizChoices .choice{text-align:center;font-family:var(--word);font-size:18px;overflow-wrap:anywhere;font-weight:700;color:var(--ink);background:linear-gradient(#fffaeb,#f3e3b8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 3px 0 var(--brass-lo)}
 #quizChoices .choice.good,.choice.good{background:linear-gradient(#a9f0bf,var(--jade));color:var(--ink);box-shadow:0 3px 0 #2f8a55,0 0 18px rgba(95,208,138,.8)}
 #quizChoices .choice.bad,.choice.bad{background:linear-gradient(#ff9d86,var(--ver));color:#2b0a05;box-shadow:0 3px 0 #8f2717;animation:shake .3s}
 @keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
@@ -210,7 +212,7 @@ details.howto p{margin:4px 0 0;font-size:11.5px;color:var(--muted);line-height:1
 }
 @media(max-height:880px){#menuArt{height:114px}}
 @media(max-height:760px){#menuArt{height:104px}#menuTitle{font-size:32px}}
-@media(max-height:560px){.card{padding:4px 7px}.card h1{font-size:22px}.qword{font-size:24px;margin:8px 0}.qword:after{display:none}#menuArt{display:none}.choice{min-height:42px;padding:6px 10px}.choices{gap:7px}}
+@media(max-height:560px){.card{padding:4px 7px}.card h1{font-size:22px}.qword{font-size:24px;margin:8px 0}.qword.long{font-size:20px}.qword:after{display:none}#menuArt{display:none}.choice{min-height:42px;padding:6px 10px}.choices{gap:7px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #monitor{left:8px;right:auto}
 .howto p+p{margin-top:6px}
@@ -223,7 +225,7 @@ details.howto p{margin:4px 0 0;font-size:11.5px;color:var(--muted);line-height:1
 #spellEntry{display:block}
 #spellEntry.hidden{display:none}
 #spellSlots{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin:4px 0 12px}
-#spellSlots span{display:flex;gap:3px}
+#spellSlots span{display:flex;flex-wrap:wrap;justify-content:center;max-width:100%;gap:3px}
 #spellSlots i,#spellSlots em{font-style:normal;font-family:var(--word);font-size:24px;font-weight:700;color:var(--ink);min-width:19px;height:34px;line-height:32px;text-align:center}
 #spellSlots i{border-bottom:3px solid #8a5a1e}
 #spellSlots i.on{border-bottom-color:var(--ink)}
@@ -257,7 +259,7 @@ body.gp #joyPad{visibility:hidden}
   .skill{width:38px;height:38px;font-size:18px}
   .overlay{padding:8px}.card{max-height:calc(var(--app-h) - 16px);padding:8px 10px}
   #menuArt{display:none}#menuTitle{font-size:27px;margin-bottom:2px}
-  .qword{font-size:23px;margin:6px 0}.qword:after{display:none}.choice{min-height:40px;padding:6px 10px}
+  .qword{font-size:23px;margin:6px 0}.qword.long{font-size:19px}.qword:after{display:none}.choice{min-height:40px;padding:6px 10px}
   .bigbtn{min-height:46px;margin-top:7px}.toast{top:96px}
 }
 </style>
@@ -990,6 +992,7 @@ function clear(){parts.length=0;rings.length=0;beams.length=0;if(g){g.setTransfo
 window.SVFX={FX,init,resize,update,render,burst,spark,trail,beam,ring,clear,letters,glowOf};
 })();
 </script>
+<script src="vocab6.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1007,7 +1010,7 @@ const sy = y => y + (CAMFIX?CAMFIX.y:CH/2-(G?G.py:0));
 const hasFX = () => !!(window.SVFX && SVFX.FX.enabled);
 
 /* 五上词库 */
-const RAW_VOCAB = {
+const RAW_VOCAB5 = {
 1:`team|（游戏或运动的）队；组
 player|运动员；参赛选手
 him|他
@@ -1128,6 +1131,7 @@ before|在……之前
 go hiking|徒步旅行
 bring|带来；取来`
 };
+const RAW_VOCAB = (window.WORD_GRADE===6 && window.GRADE6_RAW_VOCAB) ? window.GRADE6_RAW_VOCAB : RAW_VOCAB5;
 const WORDS = [];
 for (const u of Object.keys(RAW_VOCAB)) {
   RAW_VOCAB[u].trim().split('\n').forEach(line => {
@@ -2179,8 +2183,9 @@ function openQuiz(drop){
   else{correct=w.en;opts=[];}
   G._quiz={drop,correct,spell};
   if(spell)spellRender();
-  if(!spell)$('#quizChoices').innerHTML=opts.map(o=>'<button class="choice" data-v="'+esc(o)+'">'+esc(o)+'</button>').join('');
+  if(!spell)$('#quizChoices').innerHTML=opts.map(o=>'<button class="choice'+(o.length>16?' long':'')+'" data-v="'+esc(o)+'">'+esc(o)+'</button>').join('');
   if(spell&&hasFX())SVFX.burst(CW/2,CH/2,drop.color,{count:12,speed:120,life:.4,size:12});
+  $('#quizWord').classList.toggle('long', ($('#quizWord').textContent||'').length>16);
   show('quizScreen'); sfxWord();
 }
 function distract(w,key,correct){

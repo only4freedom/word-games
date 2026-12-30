@@ -283,9 +283,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
     <div class="rotate-sub">单词泡泡龙是竖屏游戏<br>把手机转回竖屏后自动继续</div>
   </div>
 </div>
+<script src="vocab6.js"></script>
 <script>
 "use strict";
-const RAW_VOCAB = {
+const RAW_VOCAB5 = {
 1:`team|（游戏或运动的）队；组
 player|运动员；参赛选手
 him|他
@@ -406,6 +407,7 @@ before|在……之前
 go hiking|徒步旅行
 bring|带来；取来`
 };
+const RAW_VOCAB = (window.WORD_GRADE===6 && window.GRADE6_RAW_VOCAB) ? window.GRADE6_RAW_VOCAB : RAW_VOCAB5;
 const ALL_WORDS = [];
 for (const uStr of Object.keys(RAW_VOCAB)) {
   const u = +uStr;
@@ -927,7 +929,17 @@ function renderBackgroundCache() {
 
 /* ==================== 3D 玻璃球绘制（移植自祖玛宝石球） ==================== */
 function wrapWord(txt) {
-  if (txt.includes(" ")) { const p = txt.split(" "); if (p.length === 2) return p; if (p.length === 3) return [p[0] + " " + p[1], p[2]]; }
+  if (txt.includes(" ")) {
+    const p = txt.split(" ");
+    if (p.length === 2) return p;
+    if (p.length === 3 && (p[0] + " " + p[1]).length <= 10) return [p[0] + " " + p[1], p[2]]; // 五上短三词短语保持原拆法
+    // 长/多词短语（六上 Jinggangshan Revolution Museum、Hong Kong–Zhuhai–Macao Bridge）：按总长度对半均衡拆 2 行，连字符/破折号后也可断
+    const tk = txt.match(/[^ \u2013-]+[\u2013-]?/g) || p;
+    const joinTk = a => a.reduce((s, t) => s ? s + (/[\u2013-]$/.test(s) ? "" : " ") + t : t, "");
+    let best = 1, bestDiff = Infinity;
+    for (let i = 1; i < tk.length; i++) { const d = Math.abs(joinTk(tk.slice(0, i)).length - joinTk(tk.slice(i)).length); if (d < bestDiff) { bestDiff = d; best = i; } }
+    return [joinTk(tk.slice(0, best)), joinTk(tk.slice(best))];
+  }
   if (txt.includes("-") && txt.length >= 9) { const i = txt.indexOf("-"); return [txt.slice(0, i + 1), txt.slice(i + 1)]; }
   return [txt];
 }
@@ -939,8 +951,8 @@ function drawGlassText(x, y, r, txt, o = {}) {
   let fs = (isCn ? (txt.length <= 2 ? 15.5 : txt.length === 3 ? 13 : 11) : (lines.length > 1 ? 10.5 : (txt.length <= 4 ? 14 : txt.length <= 6 ? 12 : 10.2))) * boost * rs;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const font = s => `800 ${s}px "PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif`;
-  while (fs > 7.2 * rs) { ctx.font = font(fs); if (Math.max(...lines.map(l => ctx.measureText(l).width)) <= maxW) break; fs -= 0.5; }
-  if (lines.length > 1) { const w = Math.max(...lines.map(l => ctx.measureText(l).width)); if (w > maxW * 1.05 && fs < 11) { lines = [txt]; } }
+  while (fs > 5.6 * rs) { ctx.font = font(fs); if (Math.max(...lines.map(l => ctx.measureText(l).width)) <= maxW) break; fs -= 0.5; }
+  if (lines.length > 1) { const w = Math.max(...lines.map(l => ctx.measureText(l).width)); if (w > maxW * 1.05 && fs < 11 && txt.length <= 12) { lines = [txt]; } } // 长短语不塌回单行
   ctx.font = font(fs); ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2.8, fs * 0.3);
   ctx.strokeStyle = "rgba(14,8,30,.82)"; ctx.fillStyle = "#ffffff";
   const lh = fs * 1.06, sy = y - ((lines.length - 1) * lh) / 2 + 0.5;
