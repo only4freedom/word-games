@@ -35,6 +35,10 @@ h1{font-family:"LXGW WenKai","Songti SC","STSong",serif;text-align:center;font-w
  text-shadow:0 3px 24px rgba(0,0,0,.25)}
 h1 .accent{color:var(--pink)}
 .sub{text-align:center;color:var(--muted);margin:10px 0 20px;font-size:15px;letter-spacing:.04em}
+.clockbox{text-align:center;margin:0 auto 18px}
+.clock{font-size:clamp(17px,4.6vw,22px);font-weight:700;letter-spacing:.06em;color:var(--ink);font-variant-numeric:tabular-nums}
+.clock .pink{color:var(--pink)}
+.health{margin-top:5px;font-size:13px;color:var(--muted);letter-spacing:.03em;line-height:1.7}
 .gradeSwitch{display:flex;justify-content:center;gap:6px;max-width:470px;margin:0 auto 30px;padding:5px;
  background:var(--card);border:1px solid var(--cardb);border-radius:999px;position:relative}
 .gradeSwitch button{flex:1;border:0;border-radius:999px;padding:10px 8px;background:transparent;color:var(--ink);
@@ -84,6 +88,7 @@ footer{text-align:center;color:var(--muted);margin-top:40px;font-size:13px;line-
  </div>
  <h1>单词<span class="accent">游戏厅</span></h1>
  <p class="sub" id="sub">人教 PEP 五年级上册 · 119 个单词 · 边玩边记</p>
+ <div class="clockbox"><div class="clock" id="clock"></div><div class="health">适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</div></div>
  <div class="gradeSwitch snowcap" role="group" aria-label="选择年级">
   <button type="button" data-g="5" class="on">五年级上册 · 119词</button>
   <button type="button" data-g="6">六年级上册 · 144词</button>
@@ -100,10 +105,11 @@ footer{text-align:center;color:var(--muted);margin-top:40px;font-size:13px;line-
  <footer>制作人 try2shining@gmail.com<br>微信：11671291</footer>
  <div class="log">
   <div class="t">📝 更新日志</div>
+  <div>2026-12-30 · 主页增加时钟与健康游戏提示</div>
   <div>2026-12-30 · 单词大战竖屏人物面对面，主页换霞鹜文楷字体</div>
   <div>2026-12-30 · 主页冬夜雪景版：飘雪、路灯昼夜切换</div>
-  <div>2026-12-30 · 游戏厅新增六年级上册版（144词），主页可切换年级</div>
   <div class="log-more" style="display:none">
+   <div>2026-12-30 · 游戏厅新增六年级上册版（144词），主页可切换年级</div>
    <div>2026-12-29 · 游戏厅接入访问统计</div>
    <div>2026-12-29 · 单词泡泡龙摇杆改为点按一度精确微调</div>
    <div>2026-12-29 · 祖玛竖屏专属+菜单一屏，泡泡龙双龙面对面</div>
@@ -147,6 +153,11 @@ function setGrade(g){grade=g;localStorage.setItem('wg-grade',g);
 $$('.gradeSwitch button').forEach(b=>b.onclick=()=>setGrade(+b.dataset.g));setGrade(grade);
 $('#logBtn').onclick=e=>{const m=$('.log-more'),open=m.style.display!=='none';
  m.style.display=open?'none':'block';e.target.textContent=open?'展开更多 ▾':'收起 ▴';};
+
+// 实时时钟
+function tickClock(){const d=new Date(),p=n=>String(n).padStart(2,'0');
+ $('#clock').innerHTML=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 <span class="pink">'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+'</span>';}
+tickClock();setInterval(tickClock,1000);
 
 // 底部静态雪景：远山、松树剪影、雪面（不可交互）
 const groundCv=$('#groundCv'),gctx=groundCv.getContext('2d');
