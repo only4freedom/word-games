@@ -11,7 +11,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang SC","Micros
 #qbtn{pointer-events:auto;font-size:clamp(16px,3vmin,24px);font-weight:900;padding:8px 22px;border-radius:999px;border:3px solid #5d3a12;background:linear-gradient(#ffe9b0,#ffc44d);color:#5d3a12;box-shadow:0 4px 0 #5d3a12;cursor:pointer}
 #qbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #5d3a12}
 #qtext{font-size:clamp(20px,4.5vmin,36px);font-weight:900;color:#fff;text-shadow:0 2px 0 #2b6cb0,0 4px 12px #0009;margin-top:4px}
-#sceneWrap{flex:1;position:relative;background:linear-gradient(#79c7f2 0 45%,#7ec850 45% 100%);overflow:hidden}
+#sceneWrap{flex:1;position:relative;background:#7ec850;overflow:hidden}
 #stage{position:absolute;inset:0;overflow:hidden}
 #bg{position:absolute;user-select:none;-webkit-user-drag:none}
 .moleClip{position:absolute;overflow:hidden;transform:translateX(-50%);cursor:pointer}
@@ -32,20 +32,23 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang SC","Micros
 @keyframes bob{50%{transform:translateY(-6px) rotate(4deg)}}
 #sign{position:absolute;z-index:12;transform:translate(-50%,-100%);pointer-events:none;transition:left .3s,top .3s;animation:signBob 1.6s ease-in-out infinite}
 @keyframes signBob{50%{margin-top:-8px}}
-#sign .board{position:relative;width:clamp(150px,26vmin,264px);aspect-ratio:608/298;background:url(assets/mole2-sign.webp) center/100% 100% no-repeat;display:flex;align-items:center;justify-content:center;font-weight:900;color:#4a2c0d;font-size:clamp(22px,5vmin,46px);text-shadow:0 1px 0 #ffe9c4;white-space:nowrap;filter:drop-shadow(0 6px 10px #0006);padding:0 8%}
-#sign .pole{width:12px;height:20px;margin:-4px auto 0;background:linear-gradient(90deg,#8a5a2b,#c98a4a,#8a5a2b);border-radius:4px}
+#sign .board{position:relative;width:clamp(104px,23vmin,200px);aspect-ratio:608/298;background:url(assets/mole2-sign.webp) center/100% 100% no-repeat;display:flex;align-items:center;justify-content:center;font-weight:900;color:#4a2c0d;font-size:clamp(20px,4.6vmin,40px);text-shadow:0 1px 0 #ffe9c4;white-space:nowrap;filter:drop-shadow(0 6px 10px #0006);padding:0 8%}
+#sign .pole{width:10px;height:16px;margin:-4px auto 0;background:linear-gradient(90deg,#8a5a2b,#c98a4a,#8a5a2b);border-radius:4px}
 #fx{position:absolute;inset:0;pointer-events:none;z-index:20}
 .float{position:absolute;font-weight:900;font-size:clamp(22px,5vmin,42px);text-shadow:0 2px 0 #fff,0 4px 10px #0007;transform:translate(-50%,-50%);animation:floatUp 1.2s ease-out forwards;pointer-events:none;z-index:25}
 @keyframes floatUp{to{transform:translate(-50%,-190%);opacity:0}}
 #app.dual #bottom{gap:clamp(56px,11vw,200px)}
-#bottom{height:clamp(118px,19dvh,176px);background:linear-gradient(#b57a3e,#8a5a2b);border-top:5px solid #6e441e;padding:8px calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));display:flex;gap:12px;z-index:30}
+#bottom{--bh:clamp(118px,17dvh,150px);height:var(--bh);background:linear-gradient(#b57a3e,#8a5a2b);border-top:5px solid #6e441e;padding:8px calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));display:flex;gap:12px;z-index:30}
 .hbar{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;min-height:0}
 #app.dual .hbar{grid-template-columns:repeat(2,1fr)}
 @media (orientation:landscape){#app.dual .hbar{grid-template-columns:repeat(4,1fr)}}
-.hammer{border:none;background:none;min-height:0;height:100%;cursor:pointer;color:#fff;font-weight:900;font-size:clamp(26px,5.2vmin,52px);position:relative;display:flex;align-items:center;justify-content:center;text-shadow:0 2px 3px #0009;transition:transform .12s;padding:0;overflow:visible}
-.hammer .btnimg{height:80%;width:auto;max-width:86%;object-fit:contain;filter:drop-shadow(0 6px 6px #0006);pointer-events:none}
-.hammer .himg{position:absolute;top:0;left:8%;margin-left:0;width:clamp(40px,7vmin,68px);transform:rotate(-20deg);filter:drop-shadow(0 4px 4px #0007);pointer-events:none;z-index:3}
-.hammer span{position:absolute;left:50%;top:50%;transform:translate(-50%,-54%);z-index:2;width:88%;text-align:center;white-space:nowrap;pointer-events:none}
+.hammer{border:none;background:none;min-height:0;height:100%;cursor:pointer;color:#fff;font-weight:900;font-size:clamp(22px,5vmin,44px);position:relative;display:flex;align-items:center;justify-content:center;text-shadow:0 2px 3px #0009;transition:transform .12s;padding:0;overflow:visible}
+.btnwrap{position:relative;display:block;width:min(100%,calc((var(--bh) - 18px)*1.24));aspect-ratio:398/302;pointer-events:none}
+#app.dual .btnwrap{width:min(100%,calc((var(--bh)/2 - 14px)*1.24))}
+@media (orientation:landscape){#app.dual .btnwrap{width:min(100%,calc((var(--bh) - 18px)*1.24))}}
+.hammer .btnimg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 6px #0006)}
+.hammer .himg{position:absolute;top:-24%;left:-8%;width:54%;transform:rotate(-20deg);filter:drop-shadow(0 4px 4px #0007);z-index:3}
+.hammer span{position:absolute;left:50%;top:50%;transform:translate(-50%,-54%);z-index:2;width:92%;text-align:center;white-space:nowrap}
 .hammer:active{transform:translateY(4px)}
 .hammer.sel{transform:translateY(-8px) scale(1.06)}.hammer.sel .btnimg{filter:drop-shadow(0 0 18px #fff) drop-shadow(0 8px 8px #0006)}
 .hbar.shake{animation:shake .35s}
@@ -66,17 +69,16 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang SC","Micros
 
 /* 手机横屏（含地址栏压缩）：按钮栏/HUD/木牌/菜单全面收紧，舞台让出高度 */
 @media (orientation:landscape) and (max-height:500px){
- #bottom{height:clamp(62px,20dvh,86px);padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom));gap:8px}
+ #bottom{--bh:clamp(62px,20dvh,86px);height:var(--bh);padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom));gap:8px}
  #app.dual #bottom{gap:clamp(40px,8vw,120px)}
  .hbar{gap:6px}
  .hammer{font-size:clamp(18px,6.5vmin,30px)}
- .hammer .btnimg{height:88%}
- .hammer .himg{width:clamp(30px,9vmin,44px)}
+
  #hud{padding:4px 8px}
  .score{font-size:16px;padding:3px 12px;border-width:2px;border-radius:10px}
  #qbtn{font-size:15px;padding:4px 16px;border-width:2px}
  #qtext{font-size:18px;margin-top:2px}
- #sign .board{width:clamp(112px,34vmin,190px);font-size:clamp(18px,6vmin,32px)}
+ #sign .board{width:clamp(100px,30vmin,168px);font-size:clamp(17px,5.6vmin,30px)}
  #sign .pole{height:12px}
  .card{padding:12px 20px}
  .card h1{font-size:26px}.sub{margin-bottom:4px}.lbl{margin:6px 0 4px}
@@ -250,7 +252,7 @@ $("m1").onclick=()=>{mode=1;$("m1").classList.add("on");$("m2").classList.remove
 $("m2").onclick=()=>{mode=2;$("m2").classList.add("on");$("m1").classList.remove("on")};
 
 /* 素材加载门 */
-const ASSETS=["assets/mole2-bg.webp","assets/mole2-sign.webp","assets/mole2-hammer.webp",...[1,2,3,4,5,6,7,8].map(i=>`assets/mole2-mole${i}.webp`),...[0,1,2,3].map(i=>`assets/mole2-btn${i}.webp`)];
+const ASSETS=["assets/mole2-bg.webp","assets/mole2-bg-portrait.webp","assets/mole2-sign.webp","assets/mole2-hammer.webp",...[1,2,3,4,5,6,7,8].map(i=>`assets/mole2-mole${i}.webp`),...[0,1,2,3].map(i=>`assets/mole2-btn${i}.webp`)];
 let loaded=0;
 ASSETS.forEach(src=>{const im=new Image();im.onload=im.onerror=()=>{if(++loaded>=ASSETS.length){
  const b=$("startBtn");b.disabled=false;b.textContent="开始游戏"}};im.src=src});
@@ -258,6 +260,9 @@ ASSETS.forEach(src=>{const im=new Image();im.onload=im.onerror=()=>{if(++loaded>
 /* 洞口坐标（背景图1600x845像素）：cx中心x, lip前唇y, w鼹鼠宽 */
 const HOLES=[{cx:368,lip:462,w:235},{cx:800,lip:462,w:235},{cx:1232,lip:462,w:235},
              {cx:352,lip:692,w:235},{cx:800,lip:692,w:235},{cx:1248,lip:692,w:235}];
+/* 竖屏重构背景900x1520：2列3行洞 */
+const HOLES_P=[{cx:228,lip:650,w:300},{cx:672,lip:650,w:300},{cx:228,lip:1015,w:300},
+               {cx:672,lip:1015,w:300},{cx:228,lip:1380,w:300},{cx:672,lip:1380,w:300}];
 /* 逐只脸宽校准：实测脸宽/图宽比，缩放=0.80/比，6张脸视觉一致 */
 const MOLE_SCALE=[1.091,1.015,0.955,0.949,1.099,0.982,0.978,0.960];
 const stage=$("stage"),moles=[];let view={scale:1,ox:0,oy:0};
@@ -270,14 +275,21 @@ HOLES.forEach((h,i)=>{
  stage.appendChild(d);moles.push({el:d,img:d.querySelector("img"),isTarget:false,hole:h});});
 function layout(){
  const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
- let scale,oy;
- if(W/H>1.15){/* 横屏：按鼹鼠区(背景y130~730)适配，保证6洞+木牌完整可见，只裁天空/前景草地 */
-  scale=Math.min(W/1600,H/600);oy=H/2-430*scale;
- }else{scale=Math.min(W/1600,H/845);oy=(H-845*scale)/2}
- view={scale,ox:(W-1600*scale)/2,oy};
- const bg=$("bg");bg.style.width=1600*scale+"px";bg.style.height=845*scale+"px";
+ let scale,oy,bw,bh,portrait=W/H<=1.15;
+ const bg=$("bg");
+ if(portrait){/* 竖屏：900x1520重构图cover铺满，无纯色空白，2列3行鼹鼠完整 */
+  bw=900;bh=1520;scale=Math.max(W/bw,H/bh);oy=(H-bh*scale)/2;
+  if(!bg.src.includes("portrait"))bg.src="assets/mole2-bg-portrait.webp";
+ }else{/* 横屏：按鼹鼠区(背景y130~730)适配，保证6洞+木牌完整可见，只裁天空/前景草地 */
+  bw=1600;bh=845;scale=Math.min(W/1600,H/600);oy=H/2-430*scale;
+  if(bg.src.includes("portrait"))bg.src="assets/mole2-bg.webp";
+ }
+ view={scale,ox:(W-bw*scale)/2,oy,portrait};
+ bg.style.width=bw*scale+"px";bg.style.height=bh*scale+"px";
  bg.style.left=view.ox+"px";bg.style.top=view.oy+"px";
- moles.forEach(m=>{const h=m.hole,w=h.w*scale,visH=w*1.04;
+ moles.forEach((m,i)=>{const h=portrait?HOLES_P[i]:HOLES[i];m.hole=h;
+  m.el.style.zIndex=portrait?5+Math.floor(i/2):(i<3?5:8);
+  const w=h.w*scale,visH=w*1.04;
   m.el.style.left=(view.ox+h.cx*scale)+"px";
   m.el.style.top=(view.oy+h.lip*scale-visH)+"px";
   m.el.style.width=w+"px";m.el.style.height=visH+"px";});
@@ -290,13 +302,14 @@ function placeSign(){const t=moles.find(m=>m.isTarget);if(!t||$("sign").style.di
   sign.style.left=(view.ox+h.cx*view.scale+(h.cx<=800?118:-118))+"px";
   sign.style.top=(moleTop+boardH*0.72)+"px";
  }else{
-  sign.style.left=(view.ox+h.cx*view.scale)+"px";
-  sign.style.top=Math.max(boardH+66,moleTop-6)+"px";
+  const off=view.portrait?(h.cx<450?58:-58)*view.scale:0;
+  sign.style.left=(view.ox+h.cx*view.scale+off)+"px";
+  sign.style.top=Math.max(boardH+64,moleTop-4)+"px";
  }
  fitSign();}
-function fitSign(){const b=$("signText");let fs=Math.min(46,Math.max(22,innerHeight*0.05));
+function fitSign(){const b=$("signText");let fs=Math.min(38,Math.max(18,b.clientWidth*0.30));
  b.style.fontSize=fs+"px";
- while(b.scrollWidth>b.clientWidth&&fs>14){fs-=2;b.style.fontSize=fs+"px"}}
+ while(b.scrollWidth>b.clientWidth&&fs>12){fs-=2;b.style.fontSize=fs+"px"}}
 function syncAppH(){const h=window.visualViewport?visualViewport.height:innerHeight;
  document.documentElement.style.setProperty("--appH",h+"px");layout()}
 addEventListener("resize",syncAppH);
@@ -352,16 +365,16 @@ const hammerSVG=`<svg viewBox="0 0 52 38"><rect x="22" y="16" width="8" height="
 function renderHammers(p){
  const bar=$(p===0?"sideA":"sideB");bar.innerHTML="";
  cur.hammers.forEach((w,i)=>{const b=document.createElement("button");
-  b.className="hammer";b.innerHTML=`<img class="btnimg" src="assets/mole2-btn${i}.webp" alt=""><img class="himg" src="assets/mole2-hammer.webp" alt=""><span>`+(cur.hearCn?w.en:w.cn)+"</span>";
+  b.className="hammer";b.innerHTML=`<span class="btnwrap"><img class="btnimg" src="assets/mole2-btn${i}.webp" alt=""><img class="himg" src="assets/mole2-hammer.webp" alt=""><span>`+(cur.hearCn?w.en:w.cn)+"</span></span>";
   b.onpointerdown=e=>{e.preventDefault();if(locked)return;sel[p]=i;
    stage.classList.add("armed");moveHammer(e,true);
    [...bar.children].forEach((el,j)=>el.classList.toggle("sel",j===i))};
   bar.appendChild(b)});
- requestAnimationFrame(()=>{[...bar.children].forEach(b=>{const sp=b.querySelector("span");
+ requestAnimationFrame(()=>{[...bar.children].forEach(b=>{const sp=b.querySelector(".btnwrap span");
   let fs=parseFloat(getComputedStyle(b).fontSize);
-  const maxW=Math.min(b.clientWidth*0.72,280);
+  const maxW=b.querySelector(".btnwrap").clientWidth*0.88;
   sp.style.fontSize=fs+"px";
-  while(sp.scrollWidth>maxW&&fs>16){fs-=2;sp.style.fontSize=fs+"px"}})});}
+  while(sp.scrollWidth>maxW&&fs>9){fs-=1;sp.style.fontSize=fs+"px"}})});}
 
 function floatText(xPct,yPct,t,c){
  const d=document.createElement("div");d.className="float";d.textContent=t;d.style.color=c;
