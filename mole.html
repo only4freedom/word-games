@@ -4,7 +4,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:#79c7f2}
-#app{height:100dvh;display:flex;flex-direction:column}
+#app{height:var(--appH,100dvh);display:flex;flex-direction:column}
 #hud{position:absolute;top:0;left:0;right:0;z-index:30;display:flex;align-items:flex-start;gap:8px;padding:8px 10px;pointer-events:none}
 .score{pointer-events:auto;background:linear-gradient(#a96f35,#7c4d1c);color:#fff;font-weight:900;font-size:clamp(18px,3.4vmin,30px);padding:6px 16px;border-radius:14px;border:3px solid #5d3a12;box-shadow:0 4px 0 #5d3a12,0 8px 18px #0005;text-shadow:0 2px 2px #0008}
 #mid{flex:1;text-align:center}
@@ -63,6 +63,27 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang SC","Micros
 .bigbtn:disabled{filter:grayscale(.7);opacity:.6}
 .ghostbtn{margin-top:10px;width:100%;font-size:18px;font-weight:800;padding:12px;border-radius:16px;border:3px solid #c98a4a;background:#fff;color:#5d3a12;cursor:pointer}
 #result{font-size:24px;font-weight:800;color:#5d3a12;line-height:1.7}
+
+/* 手机横屏（含地址栏压缩）：按钮栏/HUD/木牌/菜单全面收紧，舞台让出高度 */
+@media (orientation:landscape) and (max-height:500px){
+ #bottom{height:clamp(62px,20dvh,86px);padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom));gap:8px}
+ #app.dual #bottom{gap:clamp(40px,8vw,120px)}
+ .hbar{gap:6px}
+ .hammer{font-size:clamp(18px,6.5vmin,30px)}
+ .hammer .btnimg{height:88%}
+ .hammer .himg{width:clamp(30px,9vmin,44px)}
+ #hud{padding:4px 8px}
+ .score{font-size:16px;padding:3px 12px;border-width:2px;border-radius:10px}
+ #qbtn{font-size:15px;padding:4px 16px;border-width:2px}
+ #qtext{font-size:18px;margin-top:2px}
+ #sign .board{width:clamp(112px,34vmin,190px);font-size:clamp(18px,6vmin,32px)}
+ #sign .pole{height:12px}
+ .card{padding:12px 20px}
+ .card h1{font-size:26px}.sub{margin-bottom:4px}.lbl{margin:6px 0 4px}
+ .chip{padding:8px 4px;font-size:16px}
+ .bigbtn{margin-top:10px;padding:10px;font-size:22px}
+ .ghostbtn{padding:8px}
+}
 </style></head><body>
 <div id="app" class="single">
  <div id="sceneWrap"><div id="stage">
@@ -249,8 +270,11 @@ HOLES.forEach((h,i)=>{
  stage.appendChild(d);moles.push({el:d,img:d.querySelector("img"),isTarget:false,hole:h});});
 function layout(){
  const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
- const cover=W/H>1.15,scale=cover?Math.max(W/1600,H/845):Math.min(W/1600,H/845);
- view={scale,ox:(W-1600*scale)/2,oy:(H-845*scale)/2};
+ let scale,oy;
+ if(W/H>1.15){/* 横屏：按鼹鼠区(背景y130~730)适配，保证6洞+木牌完整可见，只裁天空/前景草地 */
+  scale=Math.min(W/1600,H/600);oy=H/2-430*scale;
+ }else{scale=Math.min(W/1600,H/845);oy=(H-845*scale)/2}
+ view={scale,ox:(W-1600*scale)/2,oy};
  const bg=$("bg");bg.style.width=1600*scale+"px";bg.style.height=845*scale+"px";
  bg.style.left=view.ox+"px";bg.style.top=view.oy+"px";
  moles.forEach(m=>{const h=m.hole,w=h.w*scale,visH=w*1.04;
@@ -261,15 +285,26 @@ function layout(){
 }
 function placeSign(){const t=moles.find(m=>m.isTarget);if(!t||$("sign").style.display==="none")return;
  const sign=$("sign"),h=t.hole,visH=h.w*view.scale*1.04;
- sign.style.left=(view.ox+h.cx*view.scale)+"px";
- const boardH=sign.offsetHeight||170;
- sign.style.top=Math.max(boardH+66,view.oy+h.lip*view.scale-visH-6)+"px";
+ const boardH=sign.offsetHeight||170,moleTop=view.oy+h.lip*view.scale-visH;
+ if(stage.clientHeight<350&&h.lip<600){/* 短横屏后排：木牌放侧边，不压脸不被HUD挡 */
+  sign.style.left=(view.ox+h.cx*view.scale+(h.cx<=800?118:-118))+"px";
+  sign.style.top=(moleTop+boardH*0.72)+"px";
+ }else{
+  sign.style.left=(view.ox+h.cx*view.scale)+"px";
+  sign.style.top=Math.max(boardH+66,moleTop-6)+"px";
+ }
  fitSign();}
 function fitSign(){const b=$("signText");let fs=Math.min(46,Math.max(22,innerHeight*0.05));
  b.style.fontSize=fs+"px";
  while(b.scrollWidth>b.clientWidth&&fs>14){fs-=2;b.style.fontSize=fs+"px"}}
-addEventListener("resize",layout);addEventListener("orientationchange",()=>setTimeout(layout,60));
-layout();
+function syncAppH(){const h=window.visualViewport?visualViewport.height:innerHeight;
+ document.documentElement.style.setProperty("--appH",h+"px");layout()}
+addEventListener("resize",syncAppH);
+addEventListener("orientationchange",()=>{setTimeout(syncAppH,60);setTimeout(syncAppH,350)});
+if(window.visualViewport){visualViewport.addEventListener("resize",syncAppH);
+ visualViewport.addEventListener("scroll",syncAppH)}
+document.addEventListener("fullscreenchange",()=>setTimeout(syncAppH,60));
+syncAppH();
 
 /* TTS */
 let voices=[];
@@ -407,7 +442,13 @@ $("qbtn").onclick=()=>{if(cur&&!speak(cur.prompt,cur.lang))showText()};
 let wakeLock=null;
 async function keepAwake(){try{wakeLock=await navigator.wakeLock.request("screen")}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")keepAwake()});
+async function goLandscape(){if(mode!==2)return;
+ try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)
+  await document.documentElement.requestFullscreen({navigationUI:"hide"})}catch(e){}
+ try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock("landscape")}catch(e){}
+ setTimeout(syncAppH,80)}
 function start(){
+ goLandscape();
  pool=[];units.forEach(u=>pool.push(...BY_UNIT[u]));
  scores=[0,0];streaks=[0,0];qNo=0;parts=[];
  $("app").className=mode===2?"dual":"single";
