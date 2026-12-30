@@ -2,6 +2,9 @@
 <html lang="zh-CN"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>单词游戏厅 · 人教五上</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-regular.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-bold.css">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
@@ -14,7 +17,7 @@ body.day{
  --card:rgba(255,255,255,.72);--cardb:rgba(43,33,24,.12);--pink:#d96b8a;--orange:#c15f3c;
  --btn:#2b2118;--btnink:#f7f2e7;
 }
-body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+body{font-family:"LXGW WenKai","Songti SC","STSong",serif;
  background:linear-gradient(180deg,var(--bg1),var(--bg2) 55%,var(--bg3));min-height:100dvh;color:var(--ink);
  padding:26px 16px 0;overflow-x:hidden;transition:background .8s,color .8s}
 #snowCv{position:fixed;inset:0;pointer-events:none;z-index:5}
@@ -27,7 +30,7 @@ body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-se
 #lamp svg{width:34px;height:52px;overflow:visible}
 .lampGlow{transition:opacity .6s}
 body.day .lampGlow{opacity:.12}
-h1{font-family:"Songti SC","STSong","SimSun",serif;text-align:center;font-weight:900;
+h1{font-family:"LXGW WenKai","Songti SC","STSong",serif;text-align:center;font-weight:900;
  font-size:clamp(44px,11vw,84px);letter-spacing:.08em;line-height:1.15;margin-top:6px;
  text-shadow:0 3px 24px rgba(0,0,0,.25)}
 h1 .accent{color:var(--pink)}
@@ -54,7 +57,7 @@ body.nosnow .snowcap::before{opacity:0}
 .card:hover{transform:translateY(-4px);border-color:var(--pink)}
 .card:active{transform:scale(.98)}
 .emoji{font-size:42px;line-height:1}
-.card h2{font-family:"Songti SC","STSong","SimSun",serif;margin:12px 0 7px;font-size:22px;letter-spacing:.05em}
+.card h2{font-family:"LXGW WenKai","Songti SC","STSong",serif;margin:12px 0 7px;font-size:22px;letter-spacing:.05em}
 .card p{color:var(--muted);font-size:14px;line-height:1.65}
 .card .go{margin-top:14px;display:inline-block;font-size:13px;font-weight:700;color:var(--orange)}
 footer{text-align:center;color:var(--muted);margin-top:40px;font-size:13px;line-height:1.9}
@@ -97,10 +100,11 @@ footer{text-align:center;color:var(--muted);margin-top:40px;font-size:13px;line-
  <footer>制作人 try2shining@gmail.com<br>微信：11671291</footer>
  <div class="log">
   <div class="t">📝 更新日志</div>
+  <div>2026-12-30 · 单词大战竖屏人物面对面，主页换霞鹜文楷字体</div>
   <div>2026-12-30 · 主页冬夜雪景版：飘雪、路灯昼夜切换</div>
   <div>2026-12-30 · 游戏厅新增六年级上册版（144词），主页可切换年级</div>
-  <div>2026-12-29 · 游戏厅接入访问统计</div>
   <div class="log-more" style="display:none">
+   <div>2026-12-29 · 游戏厅接入访问统计</div>
    <div>2026-12-29 · 单词泡泡龙摇杆改为点按一度精确微调</div>
    <div>2026-12-29 · 祖玛竖屏专属+菜单一屏，泡泡龙双龙面对面</div>
    <div>2026-12-29 · 全游戏屏幕常亮，横屏/地址栏适配修复</div>

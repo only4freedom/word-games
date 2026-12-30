@@ -699,6 +699,27 @@ body.wx-on .wxtip{display:block}
   68%{transform:translateY(3px) rotate(calc(-3deg * var(--face))) scale(1.04)}
   80%{transform:translateY(0) scale(.99)}100%{transform:none}}
 
+/* ===== 竖屏试版：答题面板上下，中间人物左右面对面 =====
+   .side 用 display:contents 拆开，fighterbox 与 panel 分别进 grid；
+   对面模式只旋转上方答题面板（JS applyFlip 控制），人物不再倒置。 */
+@media (orientation:portrait){
+  .arena{display:grid;grid-template-columns:1fr 1fr;
+    grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"panel0 panel0" "fighter0 fighter1" "panel1 panel1";
+    gap:6px;padding:0 8px 6px}
+  .side,.side.p1{display:contents;transform:none}
+  .p1 .panel{grid-area:panel0}
+  .p2 .panel{grid-area:panel1}
+  .p1 .fighterbox{grid-area:fighter0;justify-content:flex-start;padding-left:2px}
+  .p2 .fighterbox{grid-area:fighter1;justify-content:flex-end;padding-right:2px}
+  .fighterbox{min-height:0;height:100%}
+  .char{max-height:min(36vh,270px)}
+  .char{max-height:min(36dvh,270px)}
+  /* 冲刺距离按半屏人物间距重算（原公式按横屏整屏） */
+  .fighterbox{--dash:42vw;--dashHalf:21vw;--dashShort:42vw}
+  .p2 .fighterbox{--dash:-42vw;--dashHalf:-21vw;--dashShort:-42vw}
+  .centerHud{top:50%;transform:translate(-50%,-50%)}
+}
 </style>
 </head>
 <body>
@@ -1092,7 +1113,7 @@ function ancPoint(pi,fx,fy){
   const img=P[pi].el.cg.querySelector('img'); if(!img) return {x:innerWidth/2,y:innerHeight/2};
   const r=img.getBoundingClientRect();
   let ux=pi===1?(1-fx):fx, uy=fy;
-  if(pi===0 && S.flip && window.matchMedia('(orientation:portrait)').matches){ ux=1-ux; uy=1-uy; }
+  /* 竖屏人物不再整体旋转，命中锚点无需再做对面模式的坐标翻转 */
   return {x:r.left+ux*r.width, y:r.top+uy*r.height};
 }
 /* 命中基准点：两套立绘在画布中的站位不同，分别标定胸口与脚下位置 */
@@ -2831,7 +2852,8 @@ function buildStartUI(){
 }
 function applyFlip(){
   const portrait=window.matchMedia('(orientation:portrait)').matches;
-  $('side0').style.transform=(S.flip&&portrait)?'rotate(180deg)':'';
+  /* 竖屏人物左右面对面站立，对面模式只旋转上方答题面板，人物不倒置 */
+  $('panel0').style.transform=(S.flip&&portrait)?'rotate(180deg)':'';
 }
 
 /* ---- 词库编辑 ---- */
