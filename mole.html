@@ -15,7 +15,11 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang SC","Micros
 #stage{position:absolute;inset:0;overflow:hidden}
 #bg{position:absolute;user-select:none;-webkit-user-drag:none}
 .moleClip{position:absolute;overflow:hidden;transform:translateX(-50%);cursor:pointer}
-.moleClip img{position:absolute;left:50%;bottom:0;width:100%;-webkit-mask-image:linear-gradient(#000 72%,transparent 97%);mask-image:linear-gradient(#000 72%,transparent 97%);transform:translate(-50%,104%);user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 6px 6px #0005);transition:transform .38s cubic-bezier(.34,1.56,.64,1)}
+#stage.armed,#stage.armed .moleClip{cursor:url(assets/mole2-cursor.png) 36 18,pointer}
+#hammerFx{position:absolute;z-index:26;width:clamp(72px,13vmin,128px);pointer-events:none;transform:translate(-50%,-72%) rotate(-24deg);transform-origin:50% 82%;filter:drop-shadow(0 8px 8px #0007);display:none}
+#hammerFx.swing{animation:swing .34s ease-in-out}
+@keyframes swing{0%{transform:translate(-50%,-72%) rotate(-38deg)}45%{transform:translate(-50%,-46%) rotate(24deg) scale(1.08)}100%{transform:translate(-50%,-72%) rotate(-24deg)}}
+.moleClip img{position:absolute;left:50%;bottom:0;width:calc(100% * var(--ms,1));-webkit-mask-image:linear-gradient(#000 72%,transparent 97%);mask-image:linear-gradient(#000 72%,transparent 97%);transform:translate(-50%,104%);user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 6px 6px #0005);transition:transform .38s cubic-bezier(.34,1.56,.64,1)}
 .moleClip.up img{transform:translate(-50%,9%)}
 .moleClip.dizzy img{animation:dizzy .5s ease-in-out}
 .moleClip.taunt img{animation:taunt .45s ease-in-out infinite}
@@ -64,7 +68,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang SC","Micros
  <div id="sceneWrap"><div id="stage">
   <img id="bg" src="assets/mole2-bg.webp" alt="">
   <div id="sign" style="display:none"><div class="board" id="signText"></div><div class="pole"></div></div>
-  <canvas id="fx"></canvas>
+  <canvas id="fx"></canvas><img id="hammerFx" src="assets/mole2-hammer.webp" alt="">
  </div></div>
  <div id="bottom"><div class="hbar" id="sideA"></div><div class="hbar" id="sideB" style="display:none"></div></div>
  <div id="hud"><div class="score" id="s1">🔴 0</div>
@@ -231,14 +235,17 @@ ASSETS.forEach(src=>{const im=new Image();im.onload=im.onerror=()=>{if(++loaded>
  const b=$("startBtn");b.disabled=false;b.textContent="开始游戏"}};im.src=src});
 
 /* 洞口坐标（背景图1600x845像素）：cx中心x, lip前唇y, w鼹鼠宽 */
-const HOLES=[{cx:368,lip:462,w:228},{cx:800,lip:462,w:228},{cx:1232,lip:462,w:228},
-             {cx:352,lip:692,w:242},{cx:800,lip:692,w:242},{cx:1248,lip:692,w:242}];
+const HOLES=[{cx:368,lip:462,w:235},{cx:800,lip:462,w:235},{cx:1232,lip:462,w:235},
+             {cx:352,lip:692,w:235},{cx:800,lip:692,w:235},{cx:1248,lip:692,w:235}];
+/* 逐只脸宽校准：实测脸宽/图宽比，缩放=0.80/比，6张脸视觉一致 */
+const MOLE_SCALE=[1.091,1.015,0.955,0.949,1.099,0.982,0.978,0.960];
 const stage=$("stage"),moles=[];let view={scale:1,ox:0,oy:0};
 HOLES.forEach((h,i)=>{
  const d=document.createElement("div");d.className="moleClip";
  d.style.zIndex=i<3?5:8;
  d.innerHTML=`<img src="assets/mole2-mole${i+1}.webp" alt=""><div class="lip"></div>`;
  d.addEventListener("pointerdown",e=>{e.preventDefault();hit(i,e)});
+ d.querySelector("img").style.setProperty("--ms",MOLE_SCALE[i]);
  stage.appendChild(d);moles.push({el:d,img:d.querySelector("img"),isTarget:false,hole:h});});
 function layout(){
  const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
@@ -294,7 +301,8 @@ function nextQ(){
  cur={word,hearCn,prompt:hearCn?word.cn:word.en,lang:hearCn?"zh-CN":"en-US",
       hammers:shuffle([word,...pickDistractors(word,3)])};
  const ti=Math.floor(Math.random()*6);
- moles.forEach((m,i)=>{m.isTarget=i===ti;m.el.className="moleClip";m.img.src=`assets/mole2-mole${i+1}.webp`;
+ stage.classList.remove("armed");$("hammerFx").style.display="none";
+ moles.forEach((m,i)=>{m.isTarget=i===ti;m.el.className="moleClip";m.img.src=`assets/mole2-mole${i+1}.webp`;m.img.style.setProperty("--ms",MOLE_SCALE[i]);
   m.el.querySelectorAll(".stars,.hehe").forEach(e=>e.remove());
   setTimeout(()=>m.el.classList.add("up"),60+i*80)});
  const sign=$("sign");sign.style.display="block";
@@ -311,6 +319,7 @@ function renderHammers(p){
  cur.hammers.forEach((w,i)=>{const b=document.createElement("button");
   b.className="hammer";b.innerHTML=`<img class="btnimg" src="assets/mole2-btn${i}.webp" alt=""><img class="himg" src="assets/mole2-hammer.webp" alt=""><span>`+(cur.hearCn?w.en:w.cn)+"</span>";
   b.onpointerdown=e=>{e.preventDefault();if(locked)return;sel[p]=i;
+   stage.classList.add("armed");moveHammer(e,true);
    [...bar.children].forEach((el,j)=>el.classList.toggle("sel",j===i))};
   bar.appendChild(b)});
  requestAnimationFrame(()=>{[...bar.children].forEach(b=>{const sp=b.querySelector("span");
@@ -346,6 +355,16 @@ function fxLoop(now){requestAnimationFrame(fxLoop);const dt=Math.min(.05,(now-la
  fctx.globalAlpha=1}
 requestAnimationFrame(fxLoop);
 
+/* 锤子跟随：鼠标靠cursor图，触摸/电子黑板靠浮动锤子图 */
+const hammerFx=$("hammerFx");
+function moveHammer(e,show){const r=stage.getBoundingClientRect();
+ hammerFx.style.left=(e.clientX-r.left)+"px";hammerFx.style.top=(e.clientY-r.top)+"px";
+ if(show&&e.pointerType!=="mouse")hammerFx.style.display="block"}
+stage.addEventListener("pointermove",e=>{if(stage.classList.contains("armed"))moveHammer(e,true)});
+stage.addEventListener("pointerdown",e=>{if(stage.classList.contains("armed"))moveHammer(e,true)});
+function swingHammer(e){moveHammer(e,true);hammerFx.style.display="block";
+ hammerFx.classList.remove("swing");void hammerFx.offsetWidth;hammerFx.classList.add("swing");
+ setTimeout(()=>{if(e.pointerType==="mouse")hammerFx.style.display="none"},380)}
 function holePct(m,dyFrac){const r=stage.getBoundingClientRect();
  return [(view.ox+m.hole.cx*view.scale)/r.width*100,
          (view.oy+m.hole.lip*view.scale+m.hole.w*view.scale*dyFrac)/r.height*100]}
@@ -360,13 +379,13 @@ function hit(i,e){
   else if(sel[0]>=0&&sel[1]>=0)p=innerWidth>innerHeight?(x<r.width/2?0:1):(y<r.height/2?1:0);
   else{shakeBars();return}
  }else if(sel[0]<0){shakeBars();return}
- locked=true;clearTimeout(qTimer);
+ locked=true;clearTimeout(qTimer);swingHammer(e);
  const hammerOk=cur.hammers[sel[p]]===cur.word;
  setTimeout(()=>{
   if(hammerOk&&m.isTarget){
    streaks[p]++;let gain=10+(streaks[p]>=5?5:0);
    if(streaks[p]%5===0)gain+=20;
-   scores[p]+=gain;m.img.src="assets/mole2-mole7.webp";m.el.classList.add("dizzy");
+   scores[p]+=gain;m.img.src="assets/mole2-mole7.webp";m.img.style.setProperty("--ms",MOLE_SCALE[6]);m.el.classList.add("dizzy");
    const s=document.createElement("div");s.className="stars";s.textContent="⭐💫⭐";m.el.appendChild(s);
    burst(...holePct(m,-0.55),p===0?"#ff8a8a":"#8ac2ff",30);
    floatText(...holePct(m,-0.85),"+"+gain,p===0?"#ff4040":"#2b7fff");
@@ -374,7 +393,7 @@ function hit(i,e){
    streaks[p]=0;scores[p]=Math.max(0,scores[p]-5);
    floatText(...holePct(m,-0.85),"-5","#555");
    const t=moles.find(mm=>mm.isTarget);
-   if(t){t.img.src="assets/mole2-mole8.webp";t.el.classList.add("taunt");
+   if(t){t.img.src="assets/mole2-mole8.webp";t.img.style.setProperty("--ms",MOLE_SCALE[7]);t.el.classList.add("taunt");
     const h=document.createElement("div");h.className="hehe";h.textContent="嘿嘿~";t.el.appendChild(h)}
    if(m!==t){m.el.classList.remove("up");burst(...holePct(m,-0.08),"#c9a06a",14)}
   }
