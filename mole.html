@@ -324,7 +324,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 /* ==================== 顶部 HUD（参考幸存者金边徽章质感） ==================== */
 #hud{
   position:absolute;top:0;left:0;right:0;z-index:32;
-  padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));
+  padding:max(10px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));
   display:flex;flex-direction:column;gap:5px;
   pointer-events:none;
   background:linear-gradient(180deg,rgba(24,14,4,.58) 0%,rgba(24,14,4,.18) 68%,transparent 100%);
@@ -384,12 +384,14 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .iconBtn:active{transform:translateY(2px);box-shadow:inset 0 0 0 1.2px rgba(230,178,77,.75)}
 .iconBtn.muted{opacity:.65;filter:grayscale(.45)}
 
-/* 顶部倒计时能量条 & 静音提示文本 */
+/* 顶部倒计时能量条：贴场景最上沿，绝不横穿鼹鼠脸 */
 .hudSubRow{
-  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  position:absolute;top:0;left:0;right:0;
+  display:flex;align-items:flex-start;justify-content:center;gap:8px;width:100%;
+  pointer-events:none;
 }
 .timerTrack{
-  width:min(320px,54vw);height:8px;border-radius:999px;
+  width:min(440px,48vw);height:6px;border-radius:0 0 999px 999px;
   background:rgba(20,12,4,.62);
   border:1.5px solid var(--ink);
   box-shadow:inset 0 1px 3px rgba(0,0,0,.55),0 0 0 1px rgba(230,178,77,.45);
@@ -463,8 +465,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
 .hbar{
   flex:1;min-height:0;min-width:0;
-  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
-  align-items:center;justify-items:center;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:8px;
+  align-items:stretch;justify-items:stretch;
 }
 .hbar.shake{animation:barShake .32s}
 @keyframes barShake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
@@ -480,11 +482,11 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 }
 .hammerBtn .btnFrame{
   position:relative;
-  width:100%;height:100%;
+  width:100%;height:100%;min-width:0;min-height:0;overflow:visible;
   display:flex;align-items:center;justify-content:center;
 }
 .hammerBtn .btnImg{
-  max-width:100%;max-height:100%;width:auto;height:100%;
+  width:100%;height:100%;max-width:100%;max-height:100%;
   object-fit:contain;display:block;pointer-events:none;
   filter:drop-shadow(0 5px 5px rgba(0,0,0,.46));
   transition:filter .15s,transform .12s;
@@ -531,12 +533,13 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     --bh:clamp(178px,26dvh,240px);
     gap:6px;padding:8px calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));
   }
-  #app.dual .hbar{grid-template-columns:repeat(2,1fr);gap:5px}
+  #app.dual .hbar{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:5px}
   #app.dual .vsDivider{width:18px}
   #app.dual .vsBadge{width:20px;height:20px;font-size:9px}
-  #app.dual /* 超矮手机横屏适配 */
+}
+/* 超矮手机横屏适配 */
 @media (orientation:landscape) and (max-height:520px){
-  #bottom{--bh:clamp(74px,21dvh,96px);padding:6px calc(8px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
+  #bottom{--bh:clamp(88px,24dvh,108px);padding:7px calc(8px + env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
   #bottom::before{top:-6px;height:7px}
   .hbar{gap:6px}
   .deckTag{font-size:10px;padding:1px 8px}
@@ -693,6 +696,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 }
 #rotateHint{position:fixed;inset:0;z-index:99;display:none;place-items:center;background:rgba(20,30,10,.88);color:#fff6dc;font-weight:900;font-size:clamp(20px,5vmin,32px);text-align:center;padding:24px}
 #rotateHint.show{display:grid}
+/* 已横屏绝不显示请横屏（双保险，防 JS 尺寸一帧滞后） */
+@media (orientation:landscape){
+  #rotateHint,#rotateHint.show{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -1405,15 +1412,25 @@ for (let i = 0; i < 6; i++) {
 }
 
 /* ==================== 横竖屏无缝自适应布局 ==================== */
-let view = { scale: 1, ox: 0, oy: 0, portrait: false, W: 1280, H: 720 };
+let view = { scale: 1, scaleX: 1, scaleY: 1, ox: 0, oy: 0, portrait: false, W: 1280, H: 720 };
+
+function viewportSize() {
+  const vv = window.visualViewport;
+  return {
+    w: Math.round(vv ? vv.width : window.innerWidth),
+    h: Math.round(vv ? vv.height : window.innerHeight)
+  };
+}
 
 function layout() {
   const W = stage.clientWidth, H = stage.clientHeight;
   if (!W || !H) return;
-  const portrait = W / H <= 1.08;
+  const vp = viewportSize();
+  // 以真实视口方向判定横竖屏：已横屏就走横屏布局，不被舞台比例误判
+  const portrait = vp.w < vp.h || (W / H <= 1.08 && vp.w <= vp.h * 1.08);
   view.W = W; view.H = H; view.portrait = portrait;
 
-  let bw, bh, scale, ox, oy;
+  let bw, bh, scale, scaleX, scaleY, ox, oy;
   if (portrait) {
     bw = PORT_W; bh = PORT_H;
     scale = Math.max(W / bw, H / bh);
@@ -1421,33 +1438,31 @@ function layout() {
     const minBottomScale = Math.min(W / bw, H / 1390);
     scale = Math.max(minBottomScale, Math.min(scale, H / 1220));
     if (bw * scale < W) scale = W / bw;
+    scaleX = scaleY = scale;
     ox = (W - bw * scale) / 2;
     // 顶部优先保留小屋与栅栏，底端紧贴底部按钮台
     oy = H - bh * scale + Math.max(0, (bh * scale - H) * 0.24);
     oy = Math.min(0, Math.max(H - bh * scale, oy));
     $("windmillHint").style.display = "none";
   } else {
-    // 横屏裁掉原图底部 y=822..845 的木条，严丝合缝接我们的立体木控制台
+    // 横屏：背景横向严格铺满舞台（零左右绿留白），纵向独立缩放保住两排洞。
+    // 洞口 x 随 scaleX 拉开间距，鼹鼠本体仍等比缩放，前后排同宽。
     bw = 1600; bh = 822;
-    const scaleW = W / bw;
-    const scaleH = H / 635; // 保证 6 个洞和顶部小屋都清晰入画
-    scale = Math.min(scaleW, scaleH);
-    // 如果太宽（如 21:9 超宽屏），稍微 cover 防止左右空绿边
-    if (bw * scale < W) scale = Math.max(scale, W / bw);
-    // 防止太矮把后排头部截掉
-    scale = Math.min(scale, H / 565);
-    ox = (W - bw * scale) / 2;
-    oy = H - bh * scale + Math.max(0, (bh * scale - H) * 0.26);
-    if (oy > 0) oy = 0;
+    scaleX = W / bw;
+    scaleY = Math.max(H / bh, Math.min(scaleX, H / 620));
+    scale = scaleY;
+    ox = 0;
+    // 前排洞口落在舞台约 86% 高，后排随之入画；背景上下都盖满
+    oy = Math.min(0, Math.max(H - bh * scaleY, H * 0.86 - 668 * scaleY));
     // 风车中心柔光（原图 x=1215, y=15）
     const wm = $("windmillHint");
     wm.style.display = "block";
-    wm.style.width = wm.style.height = (170 * scale) + "px";
-    wm.style.left = (ox + 1215 * scale - 85 * scale) + "px";
-    wm.style.top = (oy + 10 * scale - 85 * scale) + "px";
+    wm.style.width = wm.style.height = (170 * scaleY) + "px";
+    wm.style.left = (ox + 1215 * scaleX - 85 * scaleY) + "px";
+    wm.style.top = (oy + 10 * scaleY - 85 * scaleY) + "px";
   }
 
-  view.scale = scale; view.ox = ox; view.oy = oy;
+  view.scale = scale; view.scaleX = scaleX; view.scaleY = scaleY; view.ox = ox; view.oy = oy;
 
   // 绘制高清背景到 Canvas
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1463,9 +1478,10 @@ function layout() {
   bgCtx.fillStyle = fbg; bgCtx.fillRect(0, 0, W, H);
 
   if (portrait && PORTRAIT_CANVAS) {
-    bgCtx.drawImage(PORTRAIT_CANVAS, ox, oy, bw * scale, bh * scale);
+    bgCtx.drawImage(PORTRAIT_CANVAS, ox, oy, bw * scaleX, bh * scaleY);
   } else if (IMG_MAP.bg) {
-    bgCtx.drawImage(IMG_MAP.bg, 0, 0, 1600, 822, ox, oy, 1600 * scale, 822 * scale);
+    // 横屏整幅铺满：宽 = 舞台宽，高盖满舞台，左右零留白
+    bgCtx.drawImage(IMG_MAP.bg, 0, 0, 1600, 822, ox, oy, W, 822 * scaleY);
   }
 
   // 更新 6 只鼹鼠位置与前唇泥土遮罩
@@ -1473,10 +1489,13 @@ function layout() {
   moles.forEach((m, i) => {
     const h = list[i];
     m.hole = h;
-    const w = h.w * scale;
+    // 横屏鼹鼠等比且前后排同宽，并给词牌留出缝隙（不再巨大挤脸）
+    const w = portrait
+      ? h.w * scale
+      : Math.min(h.w * scaleY, W * 0.15, H * 0.37);
     const visH = w * 1.02;
-    const cx = ox + h.cx * scale;
-    const lipY = oy + h.lipY * scale;
+    const cx = ox + h.cx * scaleX;
+    const lipY = oy + h.lipY * scaleY;
     const top = lipY - visH;
     m.x = cx; m.y = lipY; m.w = w; m.h = visH;
     m.el.style.zIndex = portrait ? (5 + Math.floor(i / 2) * 2) : (h.row === 0 ? 5 : 9);
@@ -1525,18 +1544,30 @@ function placeSign() {
   const hudBottom = $("hud").getBoundingClientRect().height || 64;
   const baseBoardW = view.portrait
     ? Math.min(186, Math.max(124, W * 0.36))
-    : Math.min(196, Math.max(126, target.w * 0.78));
+    : Math.min(168, Math.max(104, target.w * 1.16), H * 0.44, W * 0.247 - target.w * 0.8 + 18);
   const boardEl = sign.querySelector(".signBoard");
   boardEl.style.width = baseBoardW + "px";
   const boardH = baseBoardW * (298 / 608) + 14;
-  // 词牌中心严格对准举牌鼹鼠中心 x，立在头顶正上方，绝不侧移
-  sign.classList.remove("sideLeft", "sideRight");
   const moleHeadTop = target.y - target.h * 0.94;
-  let sx = target.x;
-  let sy = Math.max(hudBottom + boardH + 4, moleHeadTop - 6);
+  let sx, sy;
+  sign.classList.remove("sideLeft", "sideRight");
+  if (view.portrait) {
+    // 竖屏：词牌立在举牌鼹鼠头顶正上方
+    sx = target.x;
+    sy = Math.max(hudBottom + boardH + 4, moleHeadTop - 6);
+  } else {
+    // 横屏：鼹鼠已拉开，词牌放进目标与邻居之间的缝隙，尾巴指向目标，
+    // 既不挡目标正脸，也不偏到邻居头上（牌心离目标明显更近）
+    const col = target.hole && typeof target.hole.col === "number" ? target.hole.col : 1;
+    const dir = col >= 2 ? -1 : 1;
+    const offset = Math.max(54, (target.w + baseBoardW) / 2 - 18);
+    sx = target.x + dir * offset;
+    sy = Math.max(boardH + 8, Math.min(H - 10, moleHeadTop + boardH * 0.82));
+    sign.classList.add(dir > 0 ? "sideRight" : "sideLeft");
+  }
   const margin = baseBoardW * 0.5 + 6;
   sx = Math.max(margin, Math.min(W - margin, sx));
-  sy = Math.min(H - 18, sy);
+  sy = Math.min(H - 10, sy);
   sign.style.left = sx + "px";
   sign.style.top = sy + "px";
   fitSignText();
@@ -1563,18 +1594,20 @@ let autoPausedByRotate = false;
 function updateRotateHint() {
   const el = $("rotateHint");
   if (!el) return;
-  const need = typeof inGame !== "undefined" && inGame && mode === 2 && view.portrait;
+  const vp = viewportSize();
+  const need = typeof inGame !== "undefined" && inGame && mode === 2 && vp.w < vp.h;
   el.classList.toggle("show", !!need);
   if (need && !paused) { paused = true; autoPausedByRotate = true; }
   else if (!need && autoPausedByRotate) { paused = false; autoPausedByRotate = false; qLastTick = performance.now(); }
 }
 function syncAppH() {
-  const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const h = viewportSize().h;
   document.documentElement.style.setProperty("--appH", h + "px");
   layout();
 }
 window.addEventListener("resize", syncAppH);
 window.addEventListener("orientationchange", () => { setTimeout(syncAppH, 80); setTimeout(syncAppH, 320); });
+document.addEventListener("fullscreenchange", () => { setTimeout(syncAppH, 60); setTimeout(syncAppH, 300); });
 if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", syncAppH);
   window.visualViewport.addEventListener("scroll", syncAppH);
