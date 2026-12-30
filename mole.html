@@ -222,7 +222,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #sign{
   position:absolute;z-index:18;pointer-events:none;
   transform:translate(-50%,-100%);
-  transition:left .28s cubic-bezier(.22,1,.36,1),top .28s cubic-bezier(.22,1,.36,1);
+  transition:left .12s ease-out,top .12s ease-out;
   display:none;
 }
 #sign.bob{animation:signFloat 2.1s ease-in-out infinite}
@@ -361,25 +361,6 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .hudCenter{
   flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;
 }
-#listenBtn{
-  pointer-events:auto;position:relative;overflow:hidden;
-  display:inline-flex;align-items:center;gap:6px;
-  font-size:clamp(14px,2.5vmin,20px);font-weight:900;
-  padding:6px 18px;border-radius:999px;
-  color:#4a2500;
-  background:linear-gradient(180deg,#fff0ae 0%,#ffc94f 62%,#f09f24 100%);
-  border:2.5px solid var(--ink);
-  box-shadow:inset 0 2px 0 rgba(255,255,255,.75),0 3px 0 var(--ink),0 6px 14px rgba(0,0,0,.35);
-  white-space:nowrap;transition:transform .1s;
-}
-#listenBtn:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.65),0 0 0 var(--ink)}
-#listenBtn.speaking::after{
-  content:"";position:absolute;inset:0;border-radius:999px;
-  background:radial-gradient(circle,rgba(255,255,255,.65),transparent 65%);
-  animation:speakPulse .6s ease-out infinite;
-}
-@keyframes speakPulse{from{opacity:.9;transform:scale(.7)}to{opacity:0;transform:scale(1.4)}}
-
 .hudRight{display:flex;align-items:center;gap:6px}
 .progTag{
   display:inline-flex;align-items:center;gap:4px;
@@ -423,16 +404,6 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .timerFill.danger{background:linear-gradient(90deg,#e03131,#ff6b6b);animation:dangerBlink .45s ease-in-out infinite alternate}
 @keyframes dangerBlink{from{filter:brightness(1)}to{filter:brightness(1.45)}}
 
-#qHintPill{
-  display:none;
-  background:rgba(46,26,9,.86);color:#fff2c6;
-  border:1.5px solid var(--brass);
-  padding:2px 12px;border-radius:999px;
-  font-weight:800;font-size:clamp(12px,2.2vmin,16px);
-  box-shadow:0 3px 10px rgba(0,0,0,.35);
-  max-width:72vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-}
-#qHintPill.show{display:inline-block}
 
 /* ==================== 底部街机木质按钮台（电子黑板友好，绝对零溢出！） ==================== */
 #bottom{
@@ -518,14 +489,6 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   filter:drop-shadow(0 5px 5px rgba(0,0,0,.46));
   transition:filter .15s,transform .12s;
 }
-.hammerBtn .hIcon{
-  position:absolute;left:4%;top:-8%;
-  height:56%;width:auto;max-width:44%;
-  object-fit:contain;pointer-events:none;z-index:4;
-  transform:rotate(-22deg);transform-origin:50% 80%;
-  filter:drop-shadow(0 3px 4px rgba(0,0,0,.5));
-  transition:transform .18s cubic-bezier(.34,1.56,.64,1);
-}
 .hammerBtn .btnLabel{
   position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);
   width:78%;max-height:56%;z-index:3;pointer-events:none;
@@ -553,9 +516,6 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .hammerBtn.sel .btnImg{
   filter:drop-shadow(0 0 12px rgba(255,244,140,.98)) drop-shadow(0 0 22px rgba(255,255,255,.85)) drop-shadow(0 7px 6px rgba(0,0,0,.45));
 }
-.hammerBtn.sel .hIcon{
-  transform:rotate(-6deg) translateY(-10%) scale(1.16);
-}
 .hammerBtn.revealOk .btnImg{
   animation:revealPulse .45s ease-in-out 3;
 }
@@ -574,17 +534,13 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   #app.dual .hbar{grid-template-columns:repeat(2,1fr);gap:5px}
   #app.dual .vsDivider{width:18px}
   #app.dual .vsBadge{width:20px;height:20px;font-size:9px}
-  #app.dual .hammerBtn .hIcon{height:48%;left:0;top:-6%}
-  #app.dual .hammerBtn .btnLabel{width:84%;top:42%}
-}
-/* 超矮手机横屏适配 */
+  #app.dual /* 超矮手机横屏适配 */
 @media (orientation:landscape) and (max-height:520px){
   #bottom{--bh:clamp(74px,21dvh,96px);padding:6px calc(8px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
   #bottom::before{top:-6px;height:7px}
   .hbar{gap:6px}
   .deckTag{font-size:10px;padding:1px 8px}
   .scoreBadge{padding:2px 9px;font-size:14px}
-  #listenBtn{padding:4px 14px;font-size:13px}
   .iconBtn{width:30px;height:30px;font-size:14px}
   .progTag{padding:2px 8px;font-size:12px}
 }
@@ -735,9 +691,12 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   .bigBtn{margin-top:10px;padding:10px;font-size:20px}
   .howTo{display:none}
 }
+#rotateHint{position:fixed;inset:0;z-index:99;display:none;place-items:center;background:rgba(20,30,10,.88);color:#fff6dc;font-weight:900;font-size:clamp(20px,5vmin,32px);text-align:center;padding:24px}
+#rotateHint.show{display:grid}
 </style>
 </head>
 <body>
+<div id="rotateHint">📱 双人模式请横屏游玩<br><span style="font-size:.55em;font-weight:700">旋转设备后自动继续</span></div>
 <div id="app" class="single">
   <div id="sceneWrap">
     <div id="stage">
@@ -765,7 +724,6 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
           <span class="streakPill" id="st1Pill">🔥0</span>
         </div>
         <div class="hudCenter">
-          <button id="listenBtn" aria-label="再听一遍发音">🔊 听一听</button>
           <div class="scoreBadge p2" id="s2Badge" style="display:none">
             <span class="dot"></span>
             <span id="s2Val">0</span>
@@ -773,14 +731,13 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
           </div>
         </div>
         <div class="hudRight">
-          <div class="progTag" id="progTag">0/20</div>
+          <div class="progTag" id="progTag">0/0</div>
           <button class="iconBtn" id="sndBtn" title="开关音效" aria-label="开关音效">🔊</button>
           <button class="iconBtn" id="pauseBtn" title="暂停" aria-label="暂停">⏸</button>
         </div>
       </div>
       <div class="hudSubRow">
         <div class="timerTrack" aria-label="本题剩余时间"><div class="timerFill" id="timerFill"></div></div>
-        <div id="qHintPill"></div>
       </div>
     </div>
   </div>
@@ -818,16 +775,15 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     </div>
     <div class="unitsGrid" id="units"></div>
     <div class="optRow">
-      <label class="toggleLbl"><input type="checkbox" id="optShowText"> 同时显示提示词</label>
       <label class="toggleLbl"><input type="checkbox" id="optSfx" checked> 开启音效</label>
     </div>
     <button class="bigBtn" id="startBtn" disabled>素材加载中…</button>
     <details class="howTo">
-      <summary><span>📖 玩法说明（20题 · 黑板大按钮友好）</span><span>▾</span></summary>
+      <summary><span>📖 玩法说明（题数=所选单元词数 · 每题5秒）</span><span>▾</span></summary>
       <ul>
-        <li><b>① 听发音看木牌</b>：点击顶部 <b>🔊 听一听</b> 可随时重播单词发音。</li>
+        <li><b>① 听发音看木牌</b>：每题自动朗读，举牌鼹鼠头顶木牌就是题目。</li>
         <li><b>② 选底部彩锤</b>：选出对应释义/英文的锤子（桌面快捷键：红队 <code>1-4</code>，蓝队 <code>7-0</code>）。</li>
-        <li><b>③ 锤举牌鼹鼠</b>：答对 <b>+10</b>（连对≥5每次<b>+5</b>，每满5连再奖<b>+20</b>）；答错 <b>-5</b>（下限0），举牌鼹鼠会偷笑！</li>
+        <li><b>③ 锤举牌鼹鼠</b>：答对 <b>+10</b>（连对≥5每次<b>+5</b>，每满5连再奖<b>+20</b>）；答错或超时不答 <b>-5</b>（下限0），举牌鼹鼠会偷笑！</li>
         <li><b>双人对战</b>：先答对/答错即结束本题，左右独立选锤互不干扰。</li>
       </ul>
     </details>
@@ -841,7 +797,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <div class="overlay hidden" id="pauseOverlay">
   <div class="card" style="width:min(88vw,380px)">
     <h1>⏸ 已暂停</h1>
-    <div class="cardSubtitle" id="pauseInfo">第 1 / 20 题</div>
+    <div class="cardSubtitle" id="pauseInfo">第 1 题</div>
     <button class="bigBtn" id="resumeBtn">继续游戏</button>
     <div class="btnRow">
       <button class="ghostBtn" id="pauseSndBtn">🔊 音效：开</button>
@@ -1109,23 +1065,23 @@ const HOLE_LIPS_PORT = [];
 
 /* 精准实测：横屏 mole2-bg.webp (1600×845) 6个洞口坐标 */
 const HOLES_LAND = [
-  { cx: 398, lipY: 452, w: 238, row: 0, col: 0, crop: { x: 240, y: 356, w: 320, h: 150 } },
-  { cx: 794, lipY: 450, w: 238, row: 0, col: 1, crop: { x: 636, y: 356, w: 320, h: 150 } },
-  { cx: 1196, lipY: 452, w: 238, row: 0, col: 2, crop: { x: 1038, y: 356, w: 320, h: 150 } },
-  { cx: 350, lipY: 668, w: 300, row: 1, col: 0, crop: { x: 145, y: 540, w: 410, h: 196 } },
-  { cx: 800, lipY: 664, w: 300, row: 1, col: 1, crop: { x: 595, y: 540, w: 410, h: 196 } },
-  { cx: 1252, lipY: 666, w: 300, row: 1, col: 2, crop: { x: 1045, y: 540, w: 410, h: 196 } },
+  { cx: 398, lipY: 452, w: 268, row: 0, col: 0, crop: { x: 240, y: 356, w: 320, h: 150 } },
+  { cx: 794, lipY: 450, w: 268, row: 0, col: 1, crop: { x: 636, y: 356, w: 320, h: 150 } },
+  { cx: 1196, lipY: 452, w: 268, row: 0, col: 2, crop: { x: 1038, y: 356, w: 320, h: 150 } },
+  { cx: 350, lipY: 668, w: 268, row: 1, col: 0, crop: { x: 145, y: 540, w: 410, h: 196 } },
+  { cx: 800, lipY: 664, w: 268, row: 1, col: 1, crop: { x: 595, y: 540, w: 410, h: 196 } },
+  { cx: 1252, lipY: 666, w: 268, row: 1, col: 2, crop: { x: 1045, y: 540, w: 410, h: 196 } },
 ];
 
 /* 竖屏无缝重构背景（900×1460）：2列3行，零拼贴接缝 */
 const PORT_W = 900, PORT_H = 1460;
 const HOLES_PORT = [
-  { cx: 244, lipY: 630, w: 292, row: 0, col: 0 },
-  { cx: 656, lipY: 630, w: 292, row: 0, col: 1 },
+  { cx: 244, lipY: 630, w: 304, row: 0, col: 0 },
+  { cx: 656, lipY: 630, w: 304, row: 0, col: 1 },
   { cx: 244, lipY: 970, w: 304, row: 1, col: 0 },
   { cx: 656, lipY: 970, w: 304, row: 1, col: 1 },
-  { cx: 244, lipY: 1318, w: 316, row: 2, col: 0 },
-  { cx: 656, lipY: 1318, w: 316, row: 2, col: 1 },
+  { cx: 244, lipY: 1318, w: 304, row: 2, col: 0 },
+  { cx: 656, lipY: 1318, w: 304, row: 2, col: 1 },
 ];
 
 /* 实测 8 只鼹鼠视觉尺寸校准（让脸大小一致） */
@@ -1557,6 +1513,7 @@ function layout() {
 
   placeSign();
   fitAllHammerLabels();
+  updateRotateHint();
 }
 
 /* 智能零遮脸木牌定位（严格避开 HUD 与鼹鼠正脸） */
@@ -1564,43 +1521,22 @@ function placeSign() {
   const sign = $("sign");
   const target = moles.find(m => m.isTarget);
   if (!target || sign.style.display === "none") return;
-
   const W = view.W, H = view.H;
   const hudBottom = $("hud").getBoundingClientRect().height || 64;
-  // 自适应木牌宽度
   const baseBoardW = view.portrait
     ? Math.min(186, Math.max(124, W * 0.36))
-    : Math.min(208, Math.max(126, W * 0.165, target.w * 0.92));
+    : Math.min(196, Math.max(126, target.w * 0.78));
   const boardEl = sign.querySelector(".signBoard");
   boardEl.style.width = baseBoardW + "px";
   const boardH = baseBoardW * (298 / 608) + 14;
-
-  const moleHeadTop = target.y - target.h * 0.94;
-  let sx = target.x, sy = moleHeadTop - 6;
+  // 词牌中心严格对准举牌鼹鼠中心 x，立在头顶正上方，绝不侧移
   sign.classList.remove("sideLeft", "sideRight");
-
-  if (view.portrait) {
-    // 竖屏 2列3行：立在同排内侧斜上方，100% 不遮脸
-    const isLeftCol = target.hole.col === 0;
-    sx = target.x + (isLeftCol ? target.w * 0.62 : -target.w * 0.62);
-    sy = Math.max(hudBottom + boardH + 8, moleHeadTop + boardH * 0.18);
-    sign.classList.add(isLeftCol ? "sideRight" : "sideLeft");
-  } else if (moleHeadTop - boardH < hudBottom + 8) {
-    // 横屏后排如果头顶空间不够：立在鼹鼠侧边空旷处！
-    const goRight = target.hole.col === 0 || (target.hole.col === 1 && target.x < W * 0.52);
-    sx = target.x + (goRight ? target.w * 0.88 : -target.w * 0.88);
-    sy = Math.max(hudBottom + boardH + 6, target.y - target.h * 0.34);
-    sign.classList.add(goRight ? "sideRight" : "sideLeft");
-  } else {
-    // 前排或宽裕后排：稳稳立在头顶正上方（微微高出避免遮帽）
-    sy = Math.max(hudBottom + boardH + 6, moleHeadTop - 8);
-  }
-
-  // 水平安全钳制，绝不贴边被切
-  const margin = baseBoardW * 0.5 + 10;
+  const moleHeadTop = target.y - target.h * 0.94;
+  let sx = target.x;
+  let sy = Math.max(hudBottom + boardH + 4, moleHeadTop - 6);
+  const margin = baseBoardW * 0.5 + 6;
   sx = Math.max(margin, Math.min(W - margin, sx));
-  sy = Math.max(hudBottom + boardH + 4, Math.min(H - 18, sy));
-
+  sy = Math.min(H - 18, sy);
   sign.style.left = sx + "px";
   sign.style.top = sy + "px";
   fitSignText();
@@ -1623,6 +1559,15 @@ function fitSignText() {
   }
 }
 
+let autoPausedByRotate = false;
+function updateRotateHint() {
+  const el = $("rotateHint");
+  if (!el) return;
+  const need = typeof inGame !== "undefined" && inGame && mode === 2 && view.portrait;
+  el.classList.toggle("show", !!need);
+  if (need && !paused) { paused = true; autoPausedByRotate = true; }
+  else if (!need && autoPausedByRotate) { paused = false; autoPausedByRotate = false; qLastTick = performance.now(); }
+}
 function syncAppH() {
   const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
   document.documentElement.style.setProperty("--appH", h + "px");
@@ -1839,7 +1784,6 @@ function stopMenuIdlePeeks() {
 /* ==================== 菜单状态与单元多选 ==================== */
 let mode = 1;
 let units = new Set([1, 2, 3, 4, 5, 6]);
-let showTextAlways = false;
 let customPool = null;
 
 function renderUnits() {
@@ -1868,7 +1812,6 @@ renderUnits();
 
 $("m1").onclick = () => { sfx.select(); mode = 1; $("m1").classList.add("on"); $("m2").classList.remove("on"); };
 $("m2").onclick = () => { sfx.select(); mode = 2; $("m2").classList.add("on"); $("m1").classList.remove("on"); };
-$("optShowText").onchange = e => { showTextAlways = e.target.checked; updateHintPill(); };
 $("optSfx").onchange = e => sfx.setEnabled(e.target.checked);
 $("sndBtn").onclick = () => sfx.setEnabled(!sfx.enabled);
 $("pauseSndBtn").onclick = () => sfx.setEnabled(!sfx.enabled);
@@ -1886,15 +1829,12 @@ function speak(text, lang, onFallback) {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang; if (v) u.voice = v; u.rate = lang === "en-US" ? 0.85 : 0.96;
-    const btn = $("listenBtn");
     let started = false;
-    u.onstart = () => { started = true; btn.classList.add("speaking"); };
-    u.onend = () => btn.classList.remove("speaking");
-    u.onerror = () => { btn.classList.remove("speaking"); onFallback && onFallback(); };
+    u.onstart = () => { started = true; };
+    u.onerror = () => { onFallback && onFallback(); };
     speechSynthesis.speak(u);
     setTimeout(() => {
       if (!started && cur && !speechSynthesis.speaking) {
-        btn.classList.remove("speaking");
         onFallback && onFallback();
       }
     }, 750);
@@ -1906,26 +1846,12 @@ function speak(text, lang, onFallback) {
 }
 
 let forceHintText = false;
-function updateHintPill() {
-  const pill = $("qHintPill");
-  if (!cur) { pill.classList.remove("show"); return; }
-  if (showTextAlways || forceHintText) {
-    pill.textContent = (cur.hearCn ? "听中文：" : "听英文：") + cur.prompt;
-    pill.classList.add("show");
-  } else {
-    pill.classList.remove("show");
-  }
-}
-$("listenBtn").onclick = () => {
-  sfx.ensure();
-  if (cur && !speak(cur.prompt, cur.lang, () => { forceHintText = true; updateHintPill(); })) {
-    forceHintText = true; updateHintPill();
-  }
-};
+function updateHintPill() {}
 
 /* ==================== 核心游戏状态与逻辑 ==================== */
-const TOTAL = 20;
-const Q_DURATION = 20000;
+let TOTAL = 0;
+const Q_DURATION = 5000;
+let deck = [];
 let pool = [], recentWords = [];
 let cur = null, qNo = 0, scores = [0, 0], streaks = [0, 0], bestStreaks = [0, 0];
 let correctCount = 0, wrongList = [], sel = [-1, -1];
@@ -1981,7 +1907,7 @@ function startTimer(ms) {
     const now = performance.now();
     qRemainMs -= (now - qLastTick);
     qLastTick = now;
-    if (qRemainMs <= 5000 && qRemainMs > 0) {
+    if (qRemainMs <= 3000 && qRemainMs > 0) {
       const s = Math.ceil(qRemainMs / 1000);
       if (s !== lastSecBeep) { lastSecBeep = s; sfx.tick(); }
     }
@@ -2006,6 +1932,10 @@ function handleTimeout() {
   if (locked || !cur) return;
   locked = true;
   clearInterval(qTickTimer); qTickTimer = null;
+  // 超时不答扣分：单人扣自己，双人双方都没答各扣5（下限0）
+  const players = mode === 2 ? [0, 1] : [0];
+  players.forEach(pp => { scores[pp] = Math.max(0, scores[pp] - 5); streaks[pp] = 0; });
+  updateScores();
   recordWrong(cur.word);
   revealCorrectHammer();
   const t = moles.find(m => m.isTarget);
@@ -2015,7 +1945,7 @@ function handleTimeout() {
     t.el.classList.add("taunt");
     addHehe(t, "超时啦~");
     sfx.hitWrong();
-    spawnFloat(t.x, t.y - t.h * 0.92, "⏰ 时间到", "#fff");
+    spawnFloat(t.x, t.y - t.h * 0.92, "⏰ 时间到 -5", "#fff");
   }
   pendingNextTimer = setTimeout(nextQ, 1300);
 }
@@ -2026,7 +1956,7 @@ function nextQ() {
   clearTimers();
   qNo++; locked = false; sel = [-1, -1]; forceHintText = false;
 
-  const word = pickWord();
+  const word = deck[qNo - 1] || pickWord();
   const hearCn = Math.random() < 0.5;
   cur = {
     word, hearCn,
@@ -2088,7 +2018,6 @@ function renderHammerBar(p) {
     btn.innerHTML =
       `<div class="btnFrame">` +
       `<img class="btnImg" src="${CLEAN_URL.btns[i]}" alt="" draggable="false">` +
-      `<img class="hIcon" src="${CLEAN_URL.hammer}" alt="" draggable="false">` +
       `<div class="btnLabel">${escapeHtml(labelText)}</div>` +
       `<span class="keyTip">${pKeys[i]}</span>` +
       `</div>`;
@@ -2365,7 +2294,6 @@ function updateScores(bumpedP = -1) {
 /* ==================== 桌面键盘快捷键（教室电脑演示超级顺） ==================== */
 window.addEventListener("keydown", e => {
   if (!inGame || paused || locked || !cur) return;
-  if (e.code === "Space") { e.preventDefault(); $("listenBtn").click(); return; }
   const k = e.key;
   if (["1", "2", "3", "4"].includes(k)) selectHammer(0, Number(k) - 1, null);
   else if (mode === 2 && ["7", "8", "9", "0"].includes(k)) {
@@ -2391,6 +2319,8 @@ function startGame(overridePool = null) {
   if (!pool.length) units.forEach(u => { if (BY_UNIT[u]) pool.push(...BY_UNIT[u]); });
   if (!pool.length) return;
 
+  TOTAL = pool.length;
+  deck = shuffle([...pool]);
   recentWords = []; scores = [0, 0]; streaks = [0, 0]; bestStreaks = [0, 0];
   correctCount = 0; wrongList = []; qNo = 0; fxParts = []; shockwaves = []; flyingProps = [];
   paused = false; inGame = true;
@@ -2405,12 +2335,23 @@ function startGame(overridePool = null) {
 
   updateScores();
   keepAwake();
+  if (mode === 2) {
+    // 双人强制横屏：全屏+锁定横屏，失败则竖屏时显示旋转提示并暂停
+    (async () => {
+      try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch (e) {}
+      try { await screen.orientation.lock("landscape"); } catch (e) {}
+      syncAppH();
+    })();
+  }
   layout();
+  updateRotateHint();
   setTimeout(nextQ, 120);
 }
 
 function endGame() {
   inGame = false; locked = true; clearTimers();
+  try { screen.orientation.unlock(); } catch (e) {}
+  updateRotateHint();
   $("sign").style.display = "none";
   $("hammerFx").style.display = "none";
   stage.classList.remove("armed");
