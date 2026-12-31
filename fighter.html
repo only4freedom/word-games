@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>单词战机 v3</title>
+<title>单词战机 v4</title>
 <meta name="claude:search" content="单词战机是一款竖版像素射击背单词游戏。驾驶战机击落携带正确中文释义的敌机，升级火力、拾取形态道具、积攒能量罩。">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#070b2a;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -21,11 +21,13 @@ h1{font-size:44px;margin:0 0 8px;color:#ffc928;text-shadow:0 4px 0 #e8356d,0 8px
 <div id="wrap">
 <canvas id="c" aria-label="单词战机游戏画面"></canvas>
 <div class="bar"><button id="mute">声音开</button><button id="pause">暂停</button></div>
-<div id="menu"><h1 id="title">单词战机 v3</h1><div id="info"></div><button id="go">开始游戏</button></div>
+<div id="menu"><h1 id="title">单词战机 v4</h1><div id="info"></div><button id="go">开始游戏</button></div>
 </div>
 <script>
 'use strict';
-const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+const $=id=>document.getElementById(id),cv=$('c');
+const screen2d=cv.getContext('2d'),buf=document.createElement('canvas'),bg2d=buf.getContext('2d');
+let g=screen2d;
 const W=420;let H=740,scale=1;
 
 /* ---------- 词库 ---------- */
@@ -48,7 +50,8 @@ function model(w,h,n,px,step,voxel){
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
       const dx=x-(w-1)/2,c=voxel(dx,y,z);if(!c)continue;
       const top=z==n-1||!voxel(dx,y,z+1); // 顶面最亮，侧面由下往上渐亮
-      A.fillStyle=tint(c,.36+.6*t+(top?.1:0),top?18:0);A.fillRect(x*px,y*px,px,px);
+      const edge=!voxel(dx-1,y,z)||!voxel(dx+1,y,z)||!voxel(dx,y-1,z)||!voxel(dx,y+1,z);
+      A.fillStyle=tint(c,(.4+.6*t+(top?.1:0))*(edge?.62:1),top&&!edge?18:0);A.fillRect(x*px,y*px,px,px);
       B.fillStyle='#fff';B.fillRect(x*px,y*px,px,px);
       S0.fillStyle='#000';S0.fillRect(x*px,y*px,px,px);
     }
@@ -56,15 +59,16 @@ function model(w,h,n,px,step,voxel){
   }
   return {layers,white,shade,step,w:w*px,h:h*px};
 }
-// 17×21×18：发动机、机翼、翼尖舱、收分机身、座舱、立尾分布在不同高度
-const shipModel=(accent,px)=>model(17,21,18,px,px/2,(dx,y,z)=>{
-  const a=K(dx);
-  if(y>=8&&y<=11&&z>=12&&z<=15&&a<=(z<14?1:0))return '#22e4ff';
-  if(a==3&&y<=19&&z>=9&&y>=13+(z-9)*.65)return z>14?'#ffffff':accent;
-  if(a<=(y<4?0:y<8?1:2)-(z<4||z>10?1:0)&&z>=3&&z<=11&&y>=1&&y<=18)return a==0&&y>11?accent:'#e9edff';
-  if(a>=2&&a<=3&&y>=13&&y<=20&&z>=1&&z<=(y>18?5:7))return y==20?'#ffc928':'#59607e';
-  if(a==8&&y>=10&&y<=17&&z>=3&&z<=9)return z==9?'#ffc928':'#59607e';
-  if(z>=5&&z<=7&&y>=8&&y<=16&&a<=Math.min(8,(y-7)*(z==7?.9:1.25)))return a>6?'#ffffff':accent;
+// 34×46×18：针形机鼻、气泡座舱、分层三角翼、双发动机舱、双立尾、翼尖导弹
+const shipModel=(accent,px)=>model(34,46,18,px,1.5,(dx,y,z)=>{
+  const a=K(dx)-.5;
+  if(z>=11&&z<=17&&Math.hypot(a*(1+(z-11)*.22),(y-18)*.55)<=3.4-(z-11)*.3)return z>14&&dx<0&&y<18?'#ffffff':'#19d8ff';
+  if(a>=5&&a<=6&&y>=31&&y<=43&&z>=8&&y>=31+(z-8)*1.1)return z>14?'#ffd21f':accent;
+  const body=y<14?(y-1)*.25:y<34?4:4-(y-34)*.3;
+  if(y>=1&&y<=43&&z>=4&&z<=11&&a<=body-K(z-7.5)*.45)return a<1&&y>26?accent:y%8==0?'#8d9ac8':'#eef2ff';
+  if(a>=4&&a<=8&&y>=25&&y<=44&&z>=2&&z<=(y>40?7:9)){return y>=43?'#ffd21f':y<28?'#141030':'#5a6390'}
+  if(a>=14&&a<=15&&y>=22&&y<=39&&z>=4&&z<=8)return y<26?'#ff3050':'#d5dcf5';
+  if(z>=5&&z<=8&&y<=37&&a<=Math.min(14,(y-15-(z-5)*1.5)*(z>6?.8:1.1))&&y>=16)return a>11?'#ffd21f':y>=33?'#2440b8':accent;
   return null;
 });
 // 17×17×16：机腹、弧形机壳、前钳、后置引擎、座舱穹顶（机头朝下）
@@ -86,16 +90,22 @@ const dropModel=f=>model(13,13,12,2,1.5,(dx,y,z)=>{
   if(!oct(4))return null;
   return z==11&&ICON[f](dx,dy)?'#ffffff':z==11?'#2b145e':FORMS[f][1];
 });
-// 地面建筑：塔楼、穹顶、天线平台
-const buildings=[
-  model(11,11,20,4,2,(dx,y,z)=>{const a=K(dx),b=K(y-5),r=z<12?5:z<17?3:0;return a<=r&&b<=r?((a==r||b==r)&&z%4==2&&(a+b)%2==0?'#ffc928':'#3452a8'):null}),
-  model(13,13,14,4,2,(dx,y,z)=>{const r=Math.hypot(dx,y-6);return z<5?(r<=6?'#4b3b8f':null):r<=Math.sqrt(Math.max(0,81-(z-4)**2))*.6?(z==8?'#22e4ff':'#236b86'):null}),
-  model(11,13,18,4,2,(dx,y,z)=>z<6?(K(dx)<=5?'#1f6a62':null):dx==0&&y==6?(z>15?'#ff3d5a':'#aab4e8'):z<9&&K(dx)==3&&y>2&&y<10?'#c4641c':null)
-];
+// 堆叠岛屿：浪花、沙滩、草地逐层收缩，上面立着树冠、塔楼或雷达
+const island=(seed,kind)=>model(23,23,16,4,2,(dx,y,z)=>{
+  const dy=y-11,r=Math.hypot(dx,dy)+Math.sin(Math.atan2(dy,dx)*3+seed)*1.4;
+  if(z<1)return r<=11?'#8ff4ff':null;
+  if(z<3)return r<=9.8?'#f2c14e':null;
+  if(z<5)return r<=8.2-(z-3)?((dx*3+y)%7?'#2fae4f':'#1f8a48'):null;
+  if(kind==0){for(const[tx,ty]of[[-3,8],[3,13],[-1,15]]){const d=Math.hypot(dx-tx,y-ty);if(z<8&&d<1)return '#8a4b2a';if(z>=8&&z<=13&&d<=3.2-K(z-10)*.7)return z>11?'#7ee04a':'#1f9e55'}}
+  if(kind==1&&K(dx)<=3&&K(dy)<=3&&z<14)return z>11?(K(dx)<2&&K(dy)<2?'#22e4ff':'#e8356d'):z%3==0&&(dx+y)%2?'#ffd21f':'#aab4e8';
+  if(kind==2){const d=Math.hypot(dx,dy);if(z<10&&d<2)return '#8d9ac8';if(z>=10&&z<=12&&d<=(z-8)*1.6&&d>(z-10)*1.8)return '#ffffff'}
+  return null;
+});
+const buildings=[island(1,0),island(3,1),island(5,2)];
 const ships={},foes=[],dropModels={};
-for(const k in FORMS){ships[k]=shipModel(k=='basic'?'#ff3d5a':FORMS[k][1],3);if(k!='basic')dropModels[k]=dropModel(k)}
+for(const k in FORMS){ships[k]=shipModel(k=='basic'?'#ff3d5a':FORMS[k][1],2);if(k!='basic')dropModels[k]=dropModel(k)}
 for(const c of['#e8356d','#8b4dff','#14c08a'])foes.push(foeModel(c,4));
-const wingman=shipModel('#ff6ad5',1.6),drone=foeModel('#ff8a1f',2);
+const wingman=shipModel('#ff6ad5',1.2),drone=foeModel('#ff8a1f',2);
 
 // 由底向顶逐层绘制。bank=横滚角：上层横移、机翼一高一低，侧面厚度随之变化
 function stack(m,x,y,rot=0,bank=0,flash=false){
@@ -129,7 +139,7 @@ function beep(f,d=.1,type='square',to=f,vol=.05,delay=0){
 /* ---------- 状态 ---------- */
 let state='start',S,p,foesLive,shots,bad,drops,parts,q,wait,msg;
 const stars=Array.from({length:70},()=>({x:rnd(0,W),y:rnd(0,900),v:rnd(20,110)}));
-const blocks=Array.from({length:8},(_,i)=>({x:i%2?rnd(20,80):rnd(340,400),y:i*120,w:rnd(30,65),h:rnd(30,60),c:pick(['#193c7a','#31246b','#0f5366'])}));
+const blocks=Array.from({length:5},(_,i)=>({x:i%2?rnd(10,90):rnd(330,410),y:i*200,w:rnd(30,65),h:rnd(30,60),c:pick(['#193c7a','#31246b','#0f5366'])}));
 let scroll=0,shake=0,flash='',flashT=0;
 function reset(){
   S={score:0,lv:0,maxLv:0,lives:2,streak:0,best:0,right:0,shield:0,form:'basic'};
@@ -139,6 +149,7 @@ function reset(){
 let droneT=4;
 function say(text,color,t=1.8){msg={text,color,t}}
 function boom(x,y,color,n=18){
+  parts.push({x,y,vx:0,vy:0,t:.3,ring:true});
   for(let i=0;i<n;i++)parts.push({x,y,vx:rnd(-150,150),vy:rnd(-150,150),t:rnd(.25,.7),c:Math.random()<.4?'#ffc928':color,s:rnd(3,7)});
 }
 function newRound(){
@@ -226,7 +237,7 @@ function update(dt){
     if(e.t){e.y+=speed*dt;e.x=e.bx+Math.sin(e.age*1.3)*8}
     else{
       e.y+=75*dt;e.x=e.bx+Math.sin(e.age*2)*30;e.cd-=dt;
-      if(e.cd<=0&&e.y<p.y-120){e.cd=2.4;const a=Math.atan2(p.y-e.y,p.x-e.x);bad.push({x:e.x,y:e.y,vx:Math.cos(a)*170,vy:Math.sin(a)*170})}
+      if(e.cd<=0&&e.y<p.y-120){e.cd=2.4;const a=Math.atan2(p.y-e.y,p.x-e.x);for(const s of[-.3,0,.3])bad.push({x:e.x,y:e.y,vx:Math.cos(a+s)*150,vy:Math.sin(a+s)*150})}
     }
     const hit=Math.hypot(e.x-p.x,e.y-p.y)<e.r+13&&p.inv<=0;
     if(hit)hurt();
@@ -254,7 +265,7 @@ function update(dt){
 function ambient(dt){
   scroll+=dt;shake-=dt;flashT-=dt;
   for(const s of stars){s.y=(s.y+s.v*dt)%H}
-  for(const b of blocks){b.y+=34*dt;if(b.y>H+40)b.y=-80}
+  for(const b of blocks){b.y+=34*dt;if(b.y>H+70)b.y=-90}
   for(const o of parts){o.x+=o.vx*dt;o.y+=o.vy*dt;o.t-=dt}
   parts=parts.filter(o=>o.t>0);
 }
@@ -266,51 +277,52 @@ function text(t,x,y,size,c='#fff',align='center',max){
   g.lineWidth=4;g.strokeStyle='#12083a';g.strokeText(t,x,y,max);g.fillStyle=c;g.fillText(t,x,y,max);
 }
 const img=(c,x,y)=>g.drawImage(c,x-c.width/2|0,y-c.height/2-6|0);
-function draw(){
-  g.save();rect(0,0,W,H,'#0b1446');
-  if(shake>0)g.translate(rnd(-5,5),rnd(-5,5));
-  for(let y=scroll*34%48-48;y<H;y+=48)rect(0,y,W,2,'#172568');
-  blocks.forEach((b,i)=>{const m=buildings[i%3];shadow(m,b.x,b.y,12);stack(m,b.x,b.y-m.layers.length)});
-  for(const s of stars)rect(s.x,s.y,s.v>75?3:2,s.v>75?6:2,s.v>75?'#fff':'#6f86e8');
-  for(const d of drops){
-    const m=dropModels[d.f],r=scroll*2.4,y=d.y+Math.sin(scroll*5)*3;
-    shadow(m,d.x,d.y,24,r);stack(m,d.x,y,r);
-    text(FORMS[d.f][0],d.x,d.y+27,12,FORMS[d.f][1]);
-  }
+// 世界层画进半分辨率缓冲再硬边放大（像素感）；文字在高清层绘制，保证中文清晰
+function world(){
+  rect(0,0,W,H,'#1259b8');
+  for(let i=0;i<60;i++){const y=(i*97+scroll*26)%H,x=(i*151)%W;rect(x,y,14,2,'#2b82d9');rect(x+4,y+2,6,2,'#0d478f')}
+  blocks.forEach((b,i)=>{const m=buildings[i%3];shadow(m,b.x,b.y,8);stack(m,b.x,b.y-12)});
+  for(const s of stars)if(s.v>85)rect(s.x,s.y,2,12,'#bfe9ff88');
+  for(const d of drops){const m=dropModels[d.f],r=scroll*2.4;shadow(m,d.x,d.y,24,r);stack(m,d.x,d.y+Math.sin(scroll*5)*3,r)}
   for(const e of foesLive){
     const r=Math.sin(e.age*1.1)*(e.t?.3:.6),bank=Math.cos(e.age*(e.t?1.3:2))*(e.t?.25:.5);
     shadow(e.img,e.x,e.y,30,r,bank);stack(e.img,e.x,e.y,r,bank,e.hit>0);
-    if(e.t){
-      rect(e.x-32,e.y-49,64,4,'#000');rect(e.x-32,e.y-49,64*Math.max(0,e.hp/e.max),4,'#ffc928');
-      rect(e.x-62,e.y+39,124,30,'#ffc928');rect(e.x-59,e.y+42,118,24,'#1b1054');
-      text(e.t,e.x,e.y+55,17,'#fff','center',112);
-    }
   }
-  for(const b of shots)rect(b.x-2,b.y-7,4,14,b.hom?'#b6ff3b':'#fff36b');
-  for(const b of bad){rect(b.x-5,b.y-5,10,10,'#ff3d9a');rect(b.x-2,b.y-2,4,4,'#fff')}
-  if(state!='over'&&state!='start'){
-    if(S.form=='laser'&&state=='play'){const w=6+Math.min(S.lv,14);rect(p.x-w,0,w*2,p.y-22,'#22e4ff44');rect(p.x-w/2,0,w,p.y-22,'#22e4ff');rect(p.x-2,0,4,p.y-22,'#fff')}
+  for(const b of shots){const c=b.hom?'#b6ff3b':'#ffd21f';rect(b.x-4,b.y-8,8,18,c);rect(b.x-2,b.y-10,4,14,'#fff')}
+  for(const b of bad){const q=(scroll*12|0)%2;rect(b.x-6,b.y-4,12,8,'#ff2d8a');rect(b.x-4,b.y-6,8,12,'#ff2d8a');rect(b.x-2-q,b.y-2-q,4+q*2,4+q*2,'#fff')}
+  if(state=='play'||state=='pause'){
     const bk=p.bank||0;
-    shadow(ships[S.form],p.x,p.y,34,0,bk);
+    if(S.form=='laser'){const w=6+Math.min(S.lv,14);rect(p.x-w,0,w*2,p.y-40,'#22e4ff55');rect(p.x-w/2,0,w,p.y-40,'#22e4ff');rect(p.x-2,0,4,p.y-40,'#fff')}
+    shadow(ships[S.form],p.x,p.y,40,0,bk);
     if(p.inv<=0||(p.inv*10|0)%2){
-      for(const s of[-7,7]){const l=rnd(10,22)+Math.min(S.lv,15);rect(p.x+s-3,p.y+27,6,l,'#ff5a1f');rect(p.x+s-1,p.y+27,3,l*.6,'#ffe56b')}
+      for(const s of[-13,13]){const l=rnd(12,24)+Math.min(S.lv,15);rect(p.x+s-5,p.y+34,10,l*.6,'#ff4a1f');rect(p.x+s-3,p.y+34,6,l,'#ffb21f');rect(p.x+s-2,p.y+34,4,l*.5,'#fff')}
       stack(ships[S.form],p.x,p.y,0,bk);
-      if(S.form=='wing')for(const s of[-42,42])stack(wingman,p.x+s,p.y+8,0,bk);
+      if(S.form=='wing')for(const s of[-52,52])stack(wingman,p.x+s,p.y+12,0,bk);
     }
-    if(S.shield){
-      g.strokeStyle='#22e4ff';g.lineWidth=S.shield*2;g.beginPath();g.arc(p.x,p.y,35,0,7);g.stroke();
-      for(let i=0;i<S.shield;i++){const a=scroll*4+i*Math.PI;rect(p.x+Math.cos(a)*35-4,p.y+Math.sin(a)*35-4,8,8,'#fff')}
-    }
+    for(let i=0;i<S.shield*8;i++){const a=scroll*3+i*Math.PI/(S.shield*4);rect(p.x+Math.cos(a)*48-3,p.y+Math.sin(a)*48-3,6,6,i%2?'#22e4ff':'#fff')}
   }
-  for(const o of parts)rect(o.x,o.y,o.s,o.s,o.c);
-  g.restore();
+  for(const o of parts){
+    if(o.ring){g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.arc(o.x,o.y,(.3-o.t)*180+4,0,7);g.stroke()}
+    else rect(o.x,o.y,o.s,o.s,o.c);
+  }
+}
+function draw(){
+  g=bg2d;g.setTransform(.5,0,0,.5,0,0);g.imageSmoothingEnabled=false;
+  g.save();if(shake>0)g.translate(rnd(-5,5),rnd(-5,5));world();g.restore();
+  g=screen2d;g.imageSmoothingEnabled=false;g.drawImage(buf,0,0,W,buf.height*2);
   if(flashT>0){g.globalAlpha=flashT;rect(0,0,W,H,flash);g.globalAlpha=1}
+  for(const d of drops)text(FORMS[d.f][0],d.x,d.y+27,12,FORMS[d.f][1]);
+  for(const e of foesLive)if(e.t){
+    rect(e.x-32,e.y-49,64,4,'#000');rect(e.x-32,e.y-49,64*Math.max(0,e.hp/e.max),4,'#ffd21f');
+    rect(e.x-62,e.y+39,124,30,'#ffd21f');rect(e.x-59,e.y+42,118,24,'#1b1054');
+    text(e.t,e.x,e.y+55,17,'#fff','center',112);
+  }
   // HUD
   rect(0,0,W,112,'#12083ae6');rect(0,112,W,3,'#e8356d');
   text('得分 '+S.score,10,18,15,'#ffc928','left');
   text('生命 '+'♥'.repeat(Math.max(0,S.lives)),W/2,18,15,'#ff6a8a');
   text(`Lv.${S.lv} ${FORMS[S.form][0]}`,W-10,18,15,FORMS[S.form][1],'right');
-  text('v3',W-10,76,11,'#8f86d8','right');
+  text('v4',W-10,76,11,'#8f86d8','right');
   text(q?q.word:'准备出击',W/2,56,34,'#fff','center',390);
   text('连对 '+S.streak,10,94,14,'#fff','left');
   for(let i=0;i<5;i++)rect(78+i*17,88,13,12,i<S.streak%5?'#8dff6a':'#3b3272');
@@ -373,6 +385,7 @@ function resize(){
   scale=Math.min(innerWidth/W,innerHeight/H);
   const d=Math.min(3,devicePixelRatio||1);
   cv.style.width=W*scale+'px';cv.style.height=H*scale+'px';
+  buf.width=W/2;buf.height=Math.ceil(H/2);
   cv.width=Math.round(W*scale*d);cv.height=Math.round(H*scale*d);
   g.setTransform(cv.width/W,0,0,cv.height/H,0,0);g.imageSmoothingEnabled=false;
 }
@@ -383,7 +396,7 @@ function loop(t){
   if(state!='pause'){ambient(dt);if(state=='play')update(dt)}
   draw();requestAnimationFrame(loop);
 }
-resize();reset();menu('单词战机 v3',HELP,'开始游戏');requestAnimationFrame(loop);
+resize();reset();menu('单词战机 v4',HELP,'开始游戏');requestAnimationFrame(loop);
 </script>
 </body>
 </html>
