@@ -651,7 +651,7 @@ body.low-perf .start-btn::after,body.low-perf .fs-overlay::before,body.low-perf 
           </button>
           <button class="song-card" type="button" data-song="nobody" aria-pressed="false">
             <span class="sc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span>
-            <span class="sc-main"><b>Nobody（纯音乐）</b><small>3:34 · 动作 gk0033</small></span>
+            <span class="sc-main"><b>Nobody（带人声）</b><small>3:34 · 动作 gk0033</small></span>
             <span class="sc-tag">选这首</span>
           </button>
         </div>
@@ -696,7 +696,7 @@ body.low-perf .start-btn::after,body.low-perf .fs-overlay::before,body.low-perf 
           <div class="timer" id="timerBox"><small id="timerTag">剩余</small><b id="timerTxt">03:00</b></div>
           <div class="vol-pill" id="volPill" title="音乐音量">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
-            <input type="range" id="volRange" min="0" max="100" step="1" value="78" aria-label="音乐音量">
+            <input type="range" id="volRange" min="0" max="100" step="1" value="80" aria-label="音乐音量">
           </div>
         </div>
         <div class="hud-p p2"><b class="hud-score" id="hudScore1">0</b><span class="hud-name" id="hudName1">玩家2</span><span class="hud-dot"></span></div>
@@ -944,7 +944,7 @@ const SINGLES = WORDS.filter(w => w.single);
    选择本地歌曲时，对局时长改为歌曲播放时长。
    ============================================================ */
 const K_CFG='wdt_cfg_v1', K_BEST='wdt_best_v1';
-const DEF_CFG = { mode:'versus', song:'renai', flip:false, sfx:true, watch:false, lowPerf:false, names:['玩家1','玩家2'], units:[1,2,3,4,5,6], musicVol:0.78 };
+const DEF_CFG = { mode:'versus', song:'renai', flip:false, sfx:true, watch:false, lowPerf:false, names:['玩家1','玩家2'], units:[1,2,3,4,5,6], musicVol:0.80 };
 function loadCfg(){
   const c = Object.assign({}, DEF_CFG, { names: DEF_CFG.names.slice(), units: DEF_CFG.units.slice() });
   try{
@@ -961,6 +961,7 @@ function loadCfg(){
       if (typeof o.musicVol === 'number' && isFinite(o.musicVol)) c.musicVol = Math.max(0, Math.min(1, o.musicVol));
     }
   }catch(e){}
+  c.musicVol = c.song === 'nobody' ? 0.60 : 0.80;   // 选歌默认音量：恋爱循环80%，Nobody带人声60%防过大
   if (!c.names[0]) c.names[0] = '玩家1';
   if (!c.names[1]) c.names[1] = '玩家2';
   return c;
@@ -1125,8 +1126,8 @@ function sfxFinish(win){
 /* ---------- 内置舞曲（实时合成，随节拍速度变化） ---------- */
 /* ---------- 歌曲选择：原曲 / Nobody（音乐与 VMD 动作成对切换） ---------- */
 const SONGS = {
-  renai:  { id:'renai',  name:'恋愛サーキュレーション（off vocal）', dur:254.707, url:'assets/dance-song.m4a',        vmd:'assets/dance.vmd.bin',        loopT0:206 },
-  nobody: { id:'nobody', name:'Nobody（纯音乐）',                    dur:214.4,   url:'assets/dance-nobody-song.m4a', vmd:'assets/dance-nobody.vmd.bin', loopT0:52 }
+  renai:  { id:'renai',  name:'恋愛サーキュレーション（off vocal）', dur:254.707, url:'assets/dance-song.m4a',        vmd:'assets/dance.vmd.bin',        loopT0:206, defaultVol:0.80 },
+  nobody: { id:'nobody', name:'Nobody（带人声）',                    dur:214.4,   url:'assets/dance-nobody-song.m4a?v=vocal', vmd:'assets/dance-nobody.vmd.bin', loopT0:52, defaultVol:0.60 }
 };
 function currentSong(){ return SONGS[S.song] || SONGS.renai; }
 let SONG_NAME = currentSong().name;
@@ -1200,7 +1201,7 @@ function loadMusicGate(force){
 }
 /* 音乐音量（游戏内滑块调节，0~1，持久化在 S.musicVol） */
 function musicVolNow(){
-  const v = (typeof S !== 'undefined' && S && typeof S.musicVol === 'number') ? S.musicVol : 0.78;
+  const v = (typeof S !== 'undefined' && S && typeof S.musicVol === 'number') ? S.musicVol : 0.80;
   return Math.max(0, Math.min(1, v));
 }
 function applyMusicVolume(){ if(audioEl){ try{ audioEl.volume = musicVolNow(); }catch(e){} } }
@@ -1539,7 +1540,9 @@ async function switchSongVmd(){
 }
 /* 玩家选歌：音乐与动作一起换，开始按钮等两者都就绪才放行 */
 function selectSong(id){
-  if(!SONGS[id] || S.song === id) { renderMenu(); return; }
+  if(!SONGS[id]) { renderMenu(); return; }
+  S.musicVol = SONGS[id].defaultVol;   // 选第一首默认80%，选Nobody默认60%，之后可手动滑块调整
+  if(S.song === id) { saveCfg(); applyMusicVolume(); renderMenu(); return; }
   S.song = id; saveCfg(); sfxUi();
   stopMusicAll();
   prepareSong();
@@ -3002,7 +3005,7 @@ function openHelp(){
     '<div class="ru"><span class="n">1</span><div><b>看中文，拼单词：</b>读题区的中文释义，按顺序点下方<b>小写字母块</b>；拼错字母或想改顺序，随时点 <span class="k">退格</span> 撤销重来（键盘 Backspace 同样有效）。</div></div>' +
     '<div class="ru"><span class="n">2</span><div><b>拼完最后一个字母自动判定：</b>顺序完全正确 → 舞者立刻跟着歌跳起来，<em>COOL / GREAT / PERFECT</em> 判定词按答题速度弹在人物头顶并得分；<b>跳舞期间照样能继续答题</b>；拼错判 <em>X</em>，扣分（最多扣 30，总分最低 0 分），面板抖动并显示正确拼写，连击中断、舞者立刻停下。</div></div>' +
     '<div class="ru"><span class="n">3</span><div><b>跳舞规则：</b>舞步就是这首歌<b>当前时间点</b>对应的动作——每次答对，舞者从歌曲当下的进度起舞 <em>5.6 秒</em>；窗口内继续答对就无缝续跳（再续 5.6 秒），一直对就一直跳。答错，或者停手超过时间没再答对，舞者就停下站回待机；之后答对会从歌曲<b>当时的进度</b>接着跳（不会倒回前面重跳）。</div></div>' +
-    '<div class="ru"><span class="n">4</span><div><b>得分与模式：</b>答对 +100，连击每多一题再 +5（封顶 +50）。双人左右分屏各拼各的互不影响，单人练习含短语题、可随时结束结算。开始页可选 <b>U1–U6 单元</b>（可多选，只抽中这些单元的单词）；游戏中右上角滑块可调<b>音乐音量</b>。开始页可选两首歌：《恋愛サーキュレーション（off vocal）》约 4 分 15 秒，或《Nobody》纯音乐约 3 分 34 秒（动作 gk0033），歌曲播完自动结算。</div></div>' +
+    '<div class="ru"><span class="n">4</span><div><b>得分与模式：</b>答对 +100，连击每多一题再 +5（封顶 +50）。双人左右分屏各拼各的互不影响，单人练习含短语题、可随时结束结算。开始页可选 <b>U1–U6 单元</b>（可多选，只抽中这些单元的单词）；游戏中右上角滑块可调<b>音乐音量</b>。开始页可选两首歌：《恋愛サーキュレーション（off vocal）》约 4 分 15 秒，或《Nobody》带人声版约 3 分 34 秒（动作 gk0033），歌曲播完自动结算。</div></div>' +
     '<div class="ru"><span class="n">5</span><div><b>操作：</b>触屏直接点字母块与退格；<b>单人练习可直接用键盘打字</b>——按 <span class="k">A–Z</span> 拼写、<span class="k">Backspace</span> 退格（接外接键盘更快，中文输入法开着也能打）；<span class="k">Esc</span> 暂停或继续（双人模式也可按 <span class="k">P</span> 暂停，单人模式 P 是普通字母）；竖屏可玩单人；双人需横屏（点双人自动尝试转横屏）。</div></div>' +
     '<div class="ru"><span class="n">6</span><div><b>欣赏模式：</b>开始页打开开关即自动拼词答题（单人/双人均可），不用动手，舞者连跳整首歌、分数连击照涨；游戏中点顶部「欣赏中 ✕」随时关掉恢复手动。</div></div>' +
     '<div class="ru"><span class="n">7</span><div><b>低配模式与加载：</b>老电脑卡顿可打开开始页的<b>低配模式</b>（降分辨率、限 30 帧、减特效，默认关闭）。舞者和音乐没加载完时开始按钮不可点，加载失败可点重试。</div></div>' +
