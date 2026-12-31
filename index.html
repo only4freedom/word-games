@@ -60,7 +60,7 @@ body.nosnow .snowcap::before{opacity:0}
  backdrop-filter:blur(6px)}
 .card:hover{transform:translateY(-4px);border-color:var(--pink)}
 .card:active{transform:scale(.98)}
-.emoji{font-size:42px;line-height:1}
+.gicon{width:78px;height:78px;display:block;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
 .card h2{font-family:"LXGW WenKai","Songti SC","STSong",serif;margin:12px 0 7px;font-size:22px;letter-spacing:.05em}
 .card p{color:var(--muted);font-size:14px;line-height:1.65}
 .card .go{margin-top:14px;display:inline-block;font-size:13px;font-weight:700;color:var(--orange)}
@@ -72,7 +72,7 @@ footer{text-align:center;color:var(--muted);margin-top:40px;font-size:13px;line-
 .scene{margin:38px -16px 0;position:relative;z-index:2;pointer-events:none}
 #groundCv{display:block;width:100%;height:250px}
 @media(max-width:560px){.grid{grid-template-columns:1fr 1fr;gap:16px 12px}.card{padding:18px 16px 15px;border-radius:22px}
- .card h2{font-size:18px}.card p{font-size:12.5px}.emoji{font-size:34px}}
+ .card h2{font-size:18px}.card p{font-size:12.5px}.gicon{width:62px;height:62px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <canvas id="snowCv"></canvas>
@@ -94,22 +94,23 @@ footer{text-align:center;color:var(--muted);margin-top:40px;font-size:13px;line-
   <button type="button" data-g="6">六年级上册 · 144词</button>
  </div>
  <div class="grid">
-  <a class="card snowcap" href="battle.html"><div class="emoji">⚔️</div><h2>单词大战</h2><p>格斗对战答题，答对出招打对手，血条见底分胜负。</p><span class="go">开始游戏 →</span></a>
-  <a class="card snowcap" href="match.html"><div class="emoji">🧩</div><h2>单词对对碰</h2><p>中英文配对消除，支持双人同屏PK，连击给对手加砖。</p><span class="go">开始游戏 →</span></a>
-  <a class="card snowcap" href="dance.html"><div class="emoji">💃</div><h2>单词劲舞团</h2><p>跟着节奏敲方向键，答对单词跳出连招，舞池越跳越嗨。</p><span class="go">开始游戏 →</span></a>
-  <a class="card snowcap" href="bubble.html"><div class="emoji">🔵</div><h2>单词泡泡龙</h2><p>瞄准射击对应词义的泡泡，8轮波次，混合模式，连对送彩虹炸弹。</p><span class="go">开始游戏 →</span></a>
-  <a class="card snowcap" href="zuma.html"><div class="emoji">🐸</div><h2>单词祖玛</h2><p>轨道滚球向洞口推进，射中对应单词消除连锁，3地图9关+丰富道具。</p><span class="go">开始游戏 →</span></a>
-  <a class="card snowcap" href="mole.html"><div class="emoji">🐹</div><h2>单词打地鼠</h2><p>听发音选锤子，锤中举牌的鼹鼠得分，支持双人同屏对战。</p><span class="go">开始游戏 →</span></a>
-  <a class="card snowcap" href="sing.html"><div class="emoji">🎤</div><h2>单词喊麦</h2><p>麦克风喊出英文单词过关，建议用电脑浏览器打开。</p><span class="go">开始游戏 →</span></a>
-  <a class="card snowcap" href="survivor.html"><div class="emoji">🧟</div><h2>单词幸存者</h2><p>走位打怪，捡单词球答题升级武器，10关+无尽模式，还有Boss战。</p><span class="go">开始游戏 →</span></a>
+  <a class="card snowcap" href="battle.html"><img class="gicon" src="assets/icon-battle.webp" alt="单词大战" width="78" height="78"><h2>单词大战</h2><p>格斗对战答题，答对出招打对手，血条见底分胜负。</p><span class="go">开始游戏 →</span></a>
+  <a class="card snowcap" href="match.html"><img class="gicon" src="assets/icon-match.webp" alt="单词对对碰" width="78" height="78"><h2>单词对对碰</h2><p>中英文配对消除，支持双人同屏PK，连击给对手加砖。</p><span class="go">开始游戏 →</span></a>
+  <a class="card snowcap" href="dance.html"><img class="gicon" src="assets/icon-dance.webp" alt="单词劲舞团" width="78" height="78"><h2>单词劲舞团</h2><p>跟着节奏敲方向键，答对单词跳出连招，舞池越跳越嗨。</p><span class="go">开始游戏 →</span></a>
+  <a class="card snowcap" href="bubble.html"><img class="gicon" src="assets/icon-bubble.webp" alt="单词泡泡龙" width="78" height="78"><h2>单词泡泡龙</h2><p>瞄准射击对应词义的泡泡，8轮波次，混合模式，连对送彩虹炸弹。</p><span class="go">开始游戏 →</span></a>
+  <a class="card snowcap" href="zuma.html"><img class="gicon" src="assets/icon-zuma.webp" alt="单词祖玛" width="78" height="78"><h2>单词祖玛</h2><p>轨道滚球向洞口推进，射中对应单词消除连锁，3地图9关+丰富道具。</p><span class="go">开始游戏 →</span></a>
+  <a class="card snowcap" href="mole.html"><img class="gicon" src="assets/icon-mole.webp" alt="单词打地鼠" width="78" height="78"><h2>单词打地鼠</h2><p>听发音选锤子，锤中举牌的鼹鼠得分，支持双人同屏对战。</p><span class="go">开始游戏 →</span></a>
+  <a class="card snowcap" href="sing.html"><img class="gicon" src="assets/icon-sing.webp" alt="单词喊麦" width="78" height="78"><h2>单词喊麦</h2><p>麦克风喊出英文单词过关，建议用电脑浏览器打开。</p><span class="go">开始游戏 →</span></a>
+  <a class="card snowcap" href="survivor.html"><img class="gicon" src="assets/icon-survivor.webp" alt="单词幸存者" width="78" height="78"><h2>单词幸存者</h2><p>走位打怪，捡单词球答题升级武器，10关+无尽模式，还有Boss战。</p><span class="go">开始游戏 →</span></a>
  </div>
  <footer>制作人 try2shining@gmail.com<br>微信：11671291</footer>
  <div class="log">
   <div class="t">📝 更新日志</div>
+  <div>2026-12-31 · 主页游戏图标换新：3D黏土风图标</div>
   <div>2026-12-31 · 单词劲舞团新增第三首《Night》（劲舞团原创），开始页三首歌自选</div>
   <div>2026-12-31 · 单词劲舞团新增歌曲《Nobody》带人声版，开始页可自选歌曲</div>
-  <div>2026-12-30 · 新增单词打地鼠，游戏厅共8款</div>
   <div class="log-more" style="display:none">
+   <div>2026-12-30 · 新增单词打地鼠，游戏厅共8款</div>
    <div>2026-12-30 · 主页增加时钟与健康游戏提示</div>
    <div>2026-12-30 · 单词大战竖屏人物面对面，主页换霞鹜文楷字体</div>
    <div>2026-12-30 · 主页冬夜雪景版：飘雪、路灯昼夜切换</div>
