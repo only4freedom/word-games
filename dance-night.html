@@ -646,7 +646,7 @@ body.low-perf .start-btn::after,body.low-perf .fs-overlay::before,body.low-perf 
         <div class="song-row" id="songRow" role="group" aria-label="选择歌曲">
           <button class="song-card on" type="button" data-song="night" aria-pressed="true">
             <span class="sc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span>
-            <span class="sc-main"><b>Night（劲舞团原创）</b><small>3:18 · 128 BPM · 测试版</small></span>
+            <span class="sc-main"><b>Night（劲舞团原创 · 裴涩琪复古舞动捕）</b><small>3:18 · 128 BPM · 测试版</small></span>
             <span class="sc-tag">已选</span>
           </button>
         </div>
@@ -1121,7 +1121,7 @@ function sfxFinish(win){
 /* ---------- 内置舞曲（实时合成，随节拍速度变化） ---------- */
 /* ---------- Night测试版：单曲（音乐与 VMD 动作成对） ---------- */
 const SONGS = {
-  night: { id:'night', name:'Night（劲舞团原创）', dur:198.265, url:'assets/dance-night-song.m4a?v=night1', vmd:'assets/dance-night.vmd.bin?v=night1', loopT0:60, defaultVol:0.70 }
+  night: { id:'night', name:'Night（劲舞团原创 · 裴涩琪复古舞动捕）', dur:198.265, url:'assets/dance-night-song.m4a?v=night1', vmd:'assets/dance-night.vmd.bin?v=retro1', loopT0:60, defaultVol:0.70 }
 };
 function currentSong(){ return SONGS[S.song] || SONGS.night; }
 let SONG_NAME = currentSong().name;
