@@ -18,6 +18,8 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b0e2a;colo
 #hud .lab{color:#8fd3ff;font-size:11px;letter-spacing:1px}
 #score{color:#ffe14d;font-size:18px;min-width:64px;text-shadow:2px 2px 0 #7a4d00}
 #hearts{color:#ff5d7a;font-size:16px;letter-spacing:2px;text-shadow:1px 1px 0 #5c0f22}
+#lives{color:#ffe14d;font-weight:bold;font-size:15px}
+#shieldBox{color:#35c8ff;font-weight:bold;font-size:14px;min-width:52px}
 #combo{color:#7dff9a}
 #lvBox{display:flex;align-items:center;gap:5px}
 #pips{display:flex;gap:2px}
@@ -91,7 +93,9 @@ h1{margin:2px 0 0;font-size:clamp(34px,9vw,52px);letter-spacing:4px;
 <div id="app">
  <div id="hud">
   <span><span class="lab">SCORE</span> <span id="score">0</span></span>
+  <span id="lives" title="剩余命数">✈×2</span>
   <span id="hearts">♥♥♥♥♥</span>
+  <span id="shieldBox" title="能量罩"></span>
   <span id="combo"></span>
   <span id="lvBox"><span class="lab">子弹</span><span id="pips"></span><span id="lvNum">Lv0</span></span>
   <span id="formBox"><span class="lab">形态</span><span id="formName">双发直射</span><span id="wslots"></span></span>
@@ -118,7 +122,8 @@ h1{margin:2px 0 0;font-size:clamp(34px,9vw,52px);letter-spacing:4px;
     <button class="bigBtn" id="startBtn">▶ 起 飞</button>
     <div class="how">
      🔫 子弹<b>自动直射</b>，初始 <b>0 级</b>；<b>答对升一级</b>（最高5级），<b>答错降一级</b>（最低0级）。<br>
-     🎁 打小兵有概率掉落 <b>1~5 形态</b>，飞过去接到就换子弹形态；还有 <b>P</b> 直升一级、<b>F/B/T/W</b> 炸弹、<b>♥</b> 回血。<br>
+     🎁 打小兵有概率掉落 <b>1~5 形态</b>，飞过去接到就换形态（<b>等级不变</b>）；还有 <b>P</b> 直升一级、<b>F/B/T/W</b> 炸弹、<b>♥</b> 回血。<br>
+     🛡️ <b>连对5题</b>送能量罩，可抵御<b>两次伤害</b>，消失后重新累计；战机有<b>2条命</b>，坠毁后还有一命（子弹回0级）。<br>
      🖱️ 鼠标移动战机跟随；📱 触屏拖动战机（可多指：右手拖、左手答题）。<br>
      ⌨️ <b>WASD / 方向键</b>移动，<b>H J K L</b> 答题，空格放炸弹。<br>
      🐰 答对 15 题大兔子 BOSS 登场，<b>打眼睛</b>伤害翻倍，小心胡萝卜！
@@ -523,15 +528,17 @@ function bgmStop(){if(bgmTimer)clearInterval(bgmTimer);bgmTimer=null}
 function speak(en){try{const u=new SpeechSynthesisUtterance(en);u.lang="en-US";u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 
 /* ---------- 状态 ----------
-   level: 子弹等级 0~5，初始0，答对+1，答错-1（下限0）
-   form : 子弹形态 1~5，只能靠打小兵掉落接取改变 */
+   level: 子弹等级 0~5，初始0，答对+1，答错-1（下限0），坠毁回0；换形态等级不变
+   form : 子弹形态 1~5，只能靠打小兵掉落接取改变
+   shield: 能量罩剩余抵挡次数，连对5题获得（抵2伤），消失后重新累计
+   lives: 总命数2，坠毁消耗一命并重生，最后一命坠毁才结束 */
 const cv=$("cv"),ctx=cv.getContext("2d");
 let W=0,H=0,DPR=1;
 function resize(){const r=$("stageWrap").getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);
  W=Math.max(280,r.width);H=Math.max(280,r.height);cv.width=W*DPR;cv.height=H*DPR}
 window.addEventListener("resize",resize);
 const S={playing:false,paused:false,over:false,stage:1,score:0,best:+(localStorage.getItem("wdt_fighter_best")||0),
- hp:5,maxHp:5,combo:0,maxCombo:0,correct:0,wrong:0,stageCorrect:0,
+ hp:5,maxHp:5,lives:2,shield:0,shieldStreak:0,combo:0,maxCombo:0,correct:0,wrong:0,stageCorrect:0,
  level:0,form:1,bombs:1,fireCd:0,lastFire:-9,invulnUntil:0,shake:0,scroll:0,time:0,spawnT:0,
  boss:null,units:new Set([1,2,3,4,5,6]),mode:"en2zh",pool:[],poolIdx:0,cur:null,dir:"en2zh",lock:false,keys:{}};
 const player={x:0,y:0,tx:0,ty:0,tilt:0};
@@ -552,7 +559,9 @@ const pipsEl=$("pips");
 for(let i=0;i<5;i++){const d=document.createElement("div");d.className="pip";pipsEl.appendChild(d)}
 function syncHud(){
  $("score").textContent=S.score;
+ $("lives").textContent="✈×"+Math.max(0,S.lives);
  $("hearts").textContent="♥".repeat(Math.max(0,S.hp))+"♡".repeat(Math.max(0,S.maxHp-S.hp));
+ $("shieldBox").textContent=S.shield>0?`🛡️×${S.shield}`:(S.shieldStreak>0?`🛡️${S.shieldStreak}/5`:"");
  $("combo").textContent=S.combo>=2?`COMBO ×${S.combo}`:"";
  [...pipsEl.children].forEach((d,i)=>d.classList.toggle("on",i<S.level));
  $("lvNum").textContent="Lv"+S.level;
@@ -598,9 +607,13 @@ function answer(w,btn){
   else float(player.x,player.y-62,"子弹 MAX","#ffb03a");
   float(player.x,player.y-86,`+${50+S.combo*5}`,"#ffe14d");
   if(S.combo%8===0){S.bombs=Math.min(5,S.bombs+1);banner("💣 炸弹 +1");sfx.pick()}
+  /* 连对5题送能量罩抵2伤；罩在时不累计，消失后重新累计 */
+  if(S.shield<=0){S.shieldStreak++;
+   if(S.shieldStreak>=5){S.shield=2;S.shieldStreak=0;banner("🛡️ 能量罩! 可抵御两次伤害");sfx.pick();
+    burst(player.x,player.y,["#35c8ff","#bdf1ff","#fff"],26,220)}}
   if(S.stageCorrect>=15&&!S.boss)spawnBoss();
  }else{
-  S.wrong++;S.combo=0;if(btn)btn.classList.add("wrong");sfx.wrong();S.shake=Math.max(S.shake,5);
+  S.wrong++;S.combo=0;S.shieldStreak=0;if(btn)btn.classList.add("wrong");sfx.wrong();S.shake=Math.max(S.shake,5);
   if(S.level>0){S.level--;float(player.x,player.y-62,`子弹降级 Lv${S.level}`,"#ff8fa5")}
   else float(player.x,player.y-62,"Lv0 保底，不再降","#ff8fa5");
   float(player.x,player.y-86,`${S.cur.en} = ${S.cur.zh}`,"#ffd7e6");
@@ -697,10 +710,21 @@ function damageBoss(dmg,hx,hy){
 }
 function hurtPlayer(){
  if(S.time<S.invulnUntil||S.over)return;
+ /* 能量罩优先抵挡：消耗一次，不扣血 */
+ if(S.shield>0){S.shield--;S.invulnUntil=S.time+1.1;S.shake=5;sfx.pick();
+  burst(player.x,player.y,["#35c8ff","#bdf1ff","#fff"],24,240);
+  float(player.x,player.y-62,S.shield>0?`🛡️ 能量罩抵挡! 还剩${S.shield}次`:"🛡️ 能量罩消失，重新连对累计","#35c8ff");
+  syncHud();return}
  S.hp--;S.invulnUntil=S.time+1.6;S.shake=10;sfx.hurt();
  burst(player.x,player.y,["#ff4d5e","#fff","#ffcf3f"],24,250);
+ if(S.hp<=0){
+  if(S.lives>1){ /* 坠毁消耗一命，还有一命重生：子弹回0级 */
+   S.lives--;S.hp=S.maxHp;S.level=0;S.combo=0;S.shield=0;S.shieldStreak=0;
+   ebullets=[];player.x=player.tx=W/2;player.y=player.ty=H-96;S.invulnUntil=S.time+2.6;
+   banner(`💥 战机坠毁! 还剩 ${S.lives} 条命，子弹回0级`,2000);sfx.boom();
+  }else{S.lives=0;syncHud();gameOver(false);return}
+ }
  syncHud();
- if(S.hp<=0)gameOver(false);
 }
 
 /* ---------- 更新 ---------- */
@@ -783,7 +807,7 @@ function update(dt){
   const d=Math.hypot(pk.x-player.x,pk.y-player.y);
   if(d<96&&d>1){pk.x+=(player.x-pk.x)*dt*5.2;pk.y+=(player.y-pk.y)*dt*5.2}
   if(d<44){pk.dead=true;sfx.pick();
-   if(pk.kind==="form"){S.form=pk.val;banner(`${pk.val}号形态 · ${FORMS[pk.val]}`)}
+   if(pk.kind==="form"){S.form=pk.val;banner(`${pk.val}号形态 · ${FORMS[pk.val]} · 等级 Lv${S.level} 不变`)}
    else if(pk.kind==="power"){if(S.level<5){S.level++;banner(`POWER UP! 子弹 Lv${S.level}`)}else banner("子弹 MAX")}
    else if(pk.kind==="bomb"){S.bombs=Math.min(5,S.bombs+1);banner(`💣 ${pk.val} 炸弹 +1`)}
    else{S.hp=Math.min(S.maxHp,S.hp+1);banner("♥ 回复")}
@@ -940,6 +964,17 @@ function draw(){
    drawSpr(SPR.jet,player.x,player.y,sc,player.tilt,0);
    if(S.time-S.lastFire<.05){ctx.fillStyle="#fff6b0";
     ctx.fillRect(player.x-4,player.y-52-Math.random()*8,8,14)}
+   if(S.shield>0){ /* 能量罩：像素六边形光圈，剩余2次亮、1次淡 */
+    const R=52+Math.sin(S.time*6)*3;
+    ctx.strokeStyle=S.shield>=2?"rgba(53,200,255,.95)":"rgba(53,200,255,.55)";
+    ctx.lineWidth=4;ctx.beginPath();
+    for(let i=0;i<6;i++){const a=S.time*1.4+i*Math.PI/3;
+     const vx=player.x+Math.cos(a)*R,vy=player.y+Math.sin(a)*R*.92;
+     i?ctx.lineTo(vx,vy):ctx.moveTo(vx,vy)}
+    ctx.closePath();ctx.stroke();
+    ctx.fillStyle="rgba(53,200,255,.13)";ctx.fill();
+    ctx.fillStyle="#bdf1ff";ctx.font="bold 15px sans-serif";ctx.textAlign="center";
+    ctx.fillText("🛡️×"+S.shield,player.x,player.y-R-8)}
   }
  }
  for(const p of parts){ctx.globalAlpha=clamp(p.life*1.8,0,1);ctx.fillStyle=p.c;
@@ -963,7 +998,7 @@ function loop(now){
 /* ---------- 流程 ---------- */
 function startGame(){
  resize();
- Object.assign(S,{playing:true,paused:false,over:false,stage:1,score:0,hp:5,combo:0,maxCombo:0,
+ Object.assign(S,{playing:true,paused:false,over:false,stage:1,score:0,hp:5,lives:2,shield:0,shieldStreak:0,combo:0,maxCombo:0,
   correct:0,wrong:0,stageCorrect:0,level:0,form:1,bombs:1,fireCd:0,invulnUntil:0,boss:null,spawnT:.7,time:0});
  enemies=[];bullets=[];ebullets=[];parts=[];pickups=[];floats=[];decor=[];
  player.x=player.tx=W/2;player.y=player.ty=H-96;
@@ -1041,7 +1076,7 @@ window.addEventListener("keyup",e=>{
 resize();player.x=player.tx=W/2;player.y=player.ty=H-96;syncHud();
 requestAnimationFrame(loop);
 /* 自测钩子（不影响游玩） */
-window.__fighter={S,player,startGame,nextQ,answer,spawnBoss,damageBoss,useBomb,gameOver,fire,dropPickup,update,
+window.__fighter={S,player,startGame,nextQ,answer,spawnBoss,damageBoss,useBomb,gameOver,fire,dropPickup,update,hurtPlayer,
  get enemies(){return enemies},get bullets(){return bullets},
  get pickups(){return pickups},get optsWords(){return optsWords},
  setUnits(a){S.units=new Set(a)},setMode(m){S.mode=m}};
