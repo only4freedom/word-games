@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>单词战机</title>
+<title>单词战机 v3</title>
 <meta name="claude:search" content="单词战机是一款竖版像素射击背单词游戏。驾驶战机击落携带正确中文释义的敌机，升级火力、拾取形态道具、积攒能量罩。">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#070b2a;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -21,7 +21,7 @@ h1{font-size:44px;margin:0 0 8px;color:#ffc928;text-shadow:0 4px 0 #e8356d,0 8px
 <div id="wrap">
 <canvas id="c" aria-label="单词战机游戏画面"></canvas>
 <div class="bar"><button id="mute">声音开</button><button id="pause">暂停</button></div>
-<div id="menu"><h1 id="title">单词战机</h1><div id="info"></div><button id="go">开始游戏</button></div>
+<div id="menu"><h1 id="title">单词战机 v3</h1><div id="info"></div><button id="go">开始游戏</button></div>
 </div>
 <script>
 'use strict';
@@ -34,28 +34,87 @@ let deck=[];
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 
-/* ---------- 精灵堆叠：左半边像素图自动镜像，逐层上移形成厚度 ---------- */
-// 每个字符 = [颜色, 层数]
-function sprite(map,pal,px,white){
-  const c=document.createElement('canvas'),x=c.getContext('2d');
-  const rows=map.map(r=>r+[...r].reverse().slice(1).join(''));
-  c.width=rows[0].length*px;c.height=rows.length*px+18;
-  for(let z=0;z<7;z++)rows.forEach((r,j)=>[...r].forEach((ch,i)=>{
-    const p=pal[ch];if(!p||p[1]<=z)return;
-    x.fillStyle=white?'#fff':p[0];x.fillRect(i*px,18+j*px-z*3,px,px);
-    if(!white&&z<p[1]-1){x.fillStyle='#08042099';x.fillRect(i*px,18+j*px-z*3,px,px)}
-  }));
-  return c;
-}
-const SHIP=['.....w','.....w','....ww','....wc','...rwc','...rwc','..rwww','.rwwrw','rwwwrw','rr.wrr','....yy'];
-const FOE=['...yy.','..mmmm','m.mccm','mmmccm','mmmmmm','mm.mmm','m...mm','.....m'];
-const PAL={w:['#f4f7ff',4],c:['#22e4ff',7],r:['#ff3d5a',3],y:['#ffc928',2]};
+/* ---------- 切片 3D 精灵堆叠：每个物体 = 一叠水平切片，每层一张离屏 Canvas ---------- */
 const FORMS={basic:['直射','#f4f7ff'],spread:['散射','#ff8a1f'],laser:['激光','#22e4ff'],homing:['追踪','#b6ff3b'],wing:['僚机','#ff6ad5']};
-const ships={},foes=[];
-for(const k in FORMS)ships[k]=sprite(SHIP,{...PAL,r:[k=='basic'?'#ff3d5a':FORMS[k][1],3]},4);
-for(const col of ['#e8356d','#8b4dff','#14a88a'])foes.push(sprite(FOE,{...PAL,m:[col,4]},5));
-const foeWhite=sprite(FOE,{...PAL,m:['#fff',4]},5,true);
-const wingman=sprite(SHIP,PAL,2),drone=sprite(FOE,{...PAL,m:['#ff8a1f',3]},3);
+const K=a=>Math.abs(a);
+function tint(hex,f,add){return 'rgb('+[1,3,5].map(i=>Math.min(255,parseInt(hex.substr(i,2),16)*f+add|0))+')'}
+// voxel(dx,y,z) 返回该体素颜色；预渲染一次，之后只做 drawImage
+function model(w,h,n,px,step,voxel){
+  const layers=[],white=[],shade=document.createElement('canvas');
+  const mk=()=>{const c=document.createElement('canvas');c.width=w*px;c.height=h*px;return c};
+  shade.width=w*px;shade.height=h*px;
+  for(let z=0;z<n;z++){
+    const a=mk(),b=mk(),A=a.getContext('2d'),B=b.getContext('2d'),S0=shade.getContext('2d'),t=z/(n-1);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const dx=x-(w-1)/2,c=voxel(dx,y,z);if(!c)continue;
+      const top=z==n-1||!voxel(dx,y,z+1); // 顶面最亮，侧面由下往上渐亮
+      A.fillStyle=tint(c,.36+.6*t+(top?.1:0),top?18:0);A.fillRect(x*px,y*px,px,px);
+      B.fillStyle='#fff';B.fillRect(x*px,y*px,px,px);
+      S0.fillStyle='#000';S0.fillRect(x*px,y*px,px,px);
+    }
+    layers.push(a);white.push(b);
+  }
+  return {layers,white,shade,step,w:w*px,h:h*px};
+}
+// 17×21×18：发动机、机翼、翼尖舱、收分机身、座舱、立尾分布在不同高度
+const shipModel=(accent,px)=>model(17,21,18,px,px/2,(dx,y,z)=>{
+  const a=K(dx);
+  if(y>=8&&y<=11&&z>=12&&z<=15&&a<=(z<14?1:0))return '#22e4ff';
+  if(a==3&&y<=19&&z>=9&&y>=13+(z-9)*.65)return z>14?'#ffffff':accent;
+  if(a<=(y<4?0:y<8?1:2)-(z<4||z>10?1:0)&&z>=3&&z<=11&&y>=1&&y<=18)return a==0&&y>11?accent:'#e9edff';
+  if(a>=2&&a<=3&&y>=13&&y<=20&&z>=1&&z<=(y>18?5:7))return y==20?'#ffc928':'#59607e';
+  if(a==8&&y>=10&&y<=17&&z>=3&&z<=9)return z==9?'#ffc928':'#59607e';
+  if(z>=5&&z<=7&&y>=8&&y<=16&&a<=Math.min(8,(y-7)*(z==7?.9:1.25)))return a>6?'#ffffff':accent;
+  return null;
+});
+// 17×17×16：机腹、弧形机壳、前钳、后置引擎、座舱穹顶（机头朝下）
+const foeModel=(col,px)=>model(17,17,16,px,px*.4,(dx,y,z)=>{
+  const a=K(dx),r=Math.hypot(dx,y-7);
+  if(z>=9&&r<=(16-z)*.6)return '#7df3ff';
+  if(a>=2&&a<=3&&y>=11&&y<=12&&z>=7&&z<=9)return '#ffc928';
+  if(a>=5&&z>=3&&z<=6&&y>=5&&y<=16&&a<=8&&(y<10||a>=6&&a<=7-(y>13)))return y>13?'#ffc928':col;
+  if(a>=2&&a<=4&&y<=3&&z>=2&&z<=10)return y==0?'#ff8a1f':'#3d3566';
+  if(z<=10&&r<=[3,4,5,6,6.6,7,7,6.4,5.6,4.6,3.8][z])return z==6?'#fff1a8':z<3?'#4a3b70':col;
+  return null;
+});
+// 13×13×12 掉落舱：底座、舱体、顶部形态图案
+const ICON={spread:(x,y)=>K(x)==K(y)||x==0,laser:x=>K(x)<=1,homing:(x,y)=>K(K(x)+K(y)-2.5)<1,wing:(x,y)=>K(x)==3||x==0&&K(y)<2};
+const dropModel=f=>model(13,13,12,2,1.5,(dx,y,z)=>{
+  const dy=y-6,a=K(dx),b=K(dy),oct=r=>a<=r&&b<=r&&a+b<=r*1.45;
+  if(z<2)return oct(6)?'#6a5aa8':null;
+  if(z<9)return oct(5)?(z==5?'#ffffff':FORMS[f][1]):null;
+  if(!oct(4))return null;
+  return z==11&&ICON[f](dx,dy)?'#ffffff':z==11?'#2b145e':FORMS[f][1];
+});
+// 地面建筑：塔楼、穹顶、天线平台
+const buildings=[
+  model(11,11,20,4,2,(dx,y,z)=>{const a=K(dx),b=K(y-5),r=z<12?5:z<17?3:0;return a<=r&&b<=r?((a==r||b==r)&&z%4==2&&(a+b)%2==0?'#ffc928':'#3452a8'):null}),
+  model(13,13,14,4,2,(dx,y,z)=>{const r=Math.hypot(dx,y-6);return z<5?(r<=6?'#4b3b8f':null):r<=Math.sqrt(Math.max(0,81-(z-4)**2))*.6?(z==8?'#22e4ff':'#236b86'):null}),
+  model(11,13,18,4,2,(dx,y,z)=>z<6?(K(dx)<=5?'#1f6a62':null):dx==0&&y==6?(z>15?'#ff3d5a':'#aab4e8'):z<9&&K(dx)==3&&y>2&&y<10?'#c4641c':null)
+];
+const ships={},foes=[],dropModels={};
+for(const k in FORMS){ships[k]=shipModel(k=='basic'?'#ff3d5a':FORMS[k][1],3);if(k!='basic')dropModels[k]=dropModel(k)}
+for(const c of['#e8356d','#8b4dff','#14c08a'])foes.push(foeModel(c,4));
+const wingman=shipModel('#ff6ad5',1.6),drone=foeModel('#ff8a1f',2);
+
+// 由底向顶逐层绘制。bank=横滚角：上层横移、机翼一高一低，侧面厚度随之变化
+function stack(m,x,y,rot=0,bank=0,flash=false){
+  const n=m.layers.length,c=Math.cos(bank),s=Math.sin(bank),src=flash?m.white:m.layers;
+  for(let i=0;i<n;i++){
+    const rise=(i-(n-1)/2)*m.step;
+    g.save();
+    g.translate(x+rise*s*1.8,y-rise*c);
+    g.transform(c,s*.45,0,1,0,0);
+    g.rotate(rot);
+    g.drawImage(src[i],-m.w/2,-m.h/2);
+    g.restore();
+  }
+}
+// 地面投影：按飞行高度与机体分离
+function shadow(m,x,y,alt,rot=0,bank=0){
+  g.save();g.globalAlpha=.38;g.translate(x+alt*.7,y+alt);g.scale(.85*Math.cos(bank),.85);g.rotate(rot);
+  g.drawImage(m.shade,-m.w/2,-m.h/2);g.restore();
+}
 
 /* ---------- 声音 ---------- */
 let ac=null,muted=false;
@@ -70,7 +129,7 @@ function beep(f,d=.1,type='square',to=f,vol=.05,delay=0){
 /* ---------- 状态 ---------- */
 let state='start',S,p,foesLive,shots,bad,drops,parts,q,wait,msg;
 const stars=Array.from({length:70},()=>({x:rnd(0,W),y:rnd(0,900),v:rnd(20,110)}));
-const blocks=Array.from({length:12},(_,i)=>({x:i%2?rnd(0,70):rnd(300,380),y:i*80,w:rnd(30,65),h:rnd(30,60),c:pick(['#193c7a','#31246b','#0f5366'])}));
+const blocks=Array.from({length:8},(_,i)=>({x:i%2?rnd(20,80):rnd(340,400),y:i*120,w:rnd(30,65),h:rnd(30,60),c:pick(['#193c7a','#31246b','#0f5366'])}));
 let scroll=0,shake=0,flash='',flashT=0;
 function reset(){
   S={score:0,lv:0,maxLv:0,lives:2,streak:0,best:0,right:0,shield:0,form:'basic'};
@@ -89,25 +148,26 @@ function newRound(){
   shuffle(opts).forEach((t,i)=>foesLive.push({x:70+i*140,bx:70+i*140,y:165,t,ok:t===cn,hp:6+S.lv*.8,max:6+S.lv*.8,r:30,img:foes[i],hit:0,quiet:0,age:i}));
 }
 function resolve(ok){
-  if(wait>0)return;
+  if(wait>0||state!="play")return;
+  const old=S.lv;
   for(const e of foesLive)if(e.t){e.dead=true;boom(e.x,e.y,ok?'#b6ff3b':'#ff3d5a')}
   wait=1.8;flashT=.35;
   if(ok){
-    S.right++;S.streak++;S.best=Math.max(S.best,S.streak);S.lv=Math.min(10,S.lv+1);S.maxLv=Math.max(S.maxLv,S.lv);
+    S.right++;S.streak++;S.best=Math.max(S.best,S.streak);S.lv++;S.maxLv=Math.max(S.maxLv,S.lv);
     S.score+=100+S.streak*10;flash='#3dff8a';
     let extra='';
-    if(S.streak%5==0){S.shield=Math.min(3,S.shield+1);extra=' 获得能量罩';beep(400,.4,'sine',1600,.1,.25)}
-    say('✔ 正确，升级！'+extra,'#8dff6a');
+    if(S.streak%5==0){S.shield=2;extra=' 能量罩 2/2';beep(400,.4,'sine',1600,.1,.25)}
+    say(`✔ 升级 Lv.${old}→${S.lv}`+extra,'#8dff6a');
     [523,659,784].forEach((f,i)=>beep(f,.12,'square',f,.06,i*.08));
   }else{
     S.streak=0;S.lv=Math.max(0,S.lv-1);flash='#ff2448';shake=.35;
-    say('✘ '+q.word+' = '+q.cn,'#ff8095',2.4);wait=2.4;beep(220,.35,'sawtooth',70,.09);
+    say(`✘ ${q.word}=${q.cn} `+(old?`降级 Lv.${old}→${S.lv}`:'Lv.0 保底'),'#ff8095',2.4);wait=2.4;beep(220,.35,'sawtooth',70,.09);
   }
 }
 function hurt(){
   if(p.inv>0||state!='play')return;
   shake=.4;
-  if(S.shield>0){S.shield--;p.inv=1.3;boom(p.x,p.y,'#22e4ff',30);say('能量罩抵挡了伤害','#22e4ff');beep(900,.25,'triangle',200,.1);return}
+  if(S.shield>0){S.shield--;p.inv=1.3;boom(p.x,p.y,'#22e4ff',30);say(`能量罩抵挡！剩余 ${S.shield}/2`,'#22e4ff');beep(900,.25,'triangle',200,.1);return}
   S.lives--;boom(p.x,p.y,'#ff8a1f',40);beep(160,.5,'sawtooth',40,.12);
   if(S.lives<=0){
     state='over';
@@ -123,24 +183,26 @@ function damage(e,d){
   if(e.t)resolve(e.ok);else S.score+=20;
 }
 function shoot(x,y,vx,vy,d,hom){shots.push({x,y,vx,vy,d,hom})}
+// 每轮总火力只由等级决定；形态只分配同一份火力，不加成
+function power(lv){
+  const n=1+Math.min(2,Math.floor(lv/3));
+  return {n,total:n*(1+lv*.15),gap:Math.max(.09,.23-lv*.015)};
+}
 function fire(dt){
-  const lv=S.lv,d=1+lv*.15,f=S.form;
-  p.cd-=dt;p.hcd-=dt;
-  if(f=='laser'){ // 持续光束
-    const w=6+lv;
-    for(const e of foesLive)if(e.y<p.y&&Math.abs(e.x-p.x)<e.r*.7+w/2)damage(e,(5+lv*1.3)*dt);
+  const {n,total,gap}=power(S.lv),f=S.form;
+  p.cd-=dt;
+  if(f=='laser'){
+    const w=6+Math.min(S.lv,14);
+    for(const e of foesLive)if(e.y<p.y&&Math.abs(e.x-p.x)<e.r*.7+w/2)damage(e,total/gap*dt);
     return;
   }
-  if(p.cd<=0){
-    p.cd=Math.max(.09,.23-lv*.015);
-    const n=1+Math.min(2,lv/3|0);
-    for(let i=0;i<n;i++)shoot(p.x+(i-(n-1)/2)*11,p.y-24,0,-560,d);
-    if(lv>=5)for(const s of[-1,1])shoot(p.x+s*22,p.y,s*45,-520,d*.5);
-    if(f=='spread')for(const s of[-2,-1,1,2])shoot(p.x,p.y-20,s*95,-500,d*.55);
-    if(f=='wing')for(const s of[-1,1])shoot(p.x+s*42,p.y-4,0,-560,d*.7);
-    beep(760,.04,'square',380,.012);
-  }
-  if(f=='homing'&&p.hcd<=0){p.hcd=Math.max(.18,.4-lv*.02);for(const s of[-1,1])shoot(p.x+s*18,p.y,s*200,-300,d*.8,true)}
+  if(p.cd>0)return;
+  p.cd=gap;
+  if(f=='basic')for(let i=0;i<n;i++)shoot(p.x+(i-(n-1)/2)*11,p.y-24,0,-560,total/n);
+  if(f=='spread')for(const s of[-1,0,1])shoot(p.x,p.y-22,s*95,-520,total/3);
+  if(f=='wing')for(const s of[-42,0,42])shoot(p.x+s,p.y-18,0,-560,total/3);
+  if(f=='homing')for(const s of[-1,1])shoot(p.x+s*18,p.y,s*200,-300,total/2,true);
+  beep(760,.04,'square',380,.012);
 }
 
 /* ---------- 更新 ---------- */
@@ -150,6 +212,8 @@ function update(dt){
   p.x+=(k('KeyD','KeyL','ArrowRight')-k('KeyA','KeyH','ArrowLeft'))*330*dt;
   p.y+=(k('KeyS','KeyJ','ArrowDown')-k('KeyW','KeyK','ArrowUp'))*330*dt;
   p.x=Math.max(24,Math.min(W-24,p.x));p.y=Math.max(230,Math.min(H-50,p.y));
+  const lean=Math.max(-1,Math.min(1,(p.x-(p.px??p.x))/(dt||1)/300))*.6; // 倾斜只影响画面
+  p.bank=(p.bank||0)+(lean-(p.bank||0))*Math.min(1,dt*10);p.px=p.x;
   p.inv-=dt;msg.t-=dt;
   if(wait>0){wait-=dt;if(wait<=0)newRound()}
   droneT-=dt;
@@ -159,14 +223,16 @@ function update(dt){
   for(const e of foesLive){
     if(e.dead)continue;
     e.age+=dt;e.hit-=dt;e.quiet+=dt;
-    if(e.quiet>1.2)e.hp=Math.min(e.max,e.hp+dt*5); // 误伤会自动修复
     if(e.t){e.y+=speed*dt;e.x=e.bx+Math.sin(e.age*1.3)*8}
     else{
       e.y+=75*dt;e.x=e.bx+Math.sin(e.age*2)*30;e.cd-=dt;
       if(e.cd<=0&&e.y<p.y-120){e.cd=2.4;const a=Math.atan2(p.y-e.y,p.x-e.x);bad.push({x:e.x,y:e.y,vx:Math.cos(a)*170,vy:Math.sin(a)*170})}
     }
-    if(Math.hypot(e.x-p.x,e.y-p.y)<e.r+13&&p.inv<=0){e.dead=true;boom(e.x,e.y,'#ff8a1f');hurt();if(e.t&&e.ok)resolve(false)}
-    else if(e.y>H+30){e.dead=true;if(e.t&&e.ok)resolve(false)}
+    const hit=Math.hypot(e.x-p.x,e.y-p.y)<e.r+13&&p.inv<=0;
+    if(hit)hurt();
+    // 只有击毁才算作答：答案机撞机或飞出后从上方重新进场
+    if(e.t){if(hit||e.y>H+30)e.y=150}
+    else if(hit||e.y>H+30)e.dead=true;
   }
   for(const b of shots){
     if(b.hom){ // 只锁定与玩家横向最近的目标，不替你选答案
@@ -204,36 +270,36 @@ function draw(){
   g.save();rect(0,0,W,H,'#0b1446');
   if(shake>0)g.translate(rnd(-5,5),rnd(-5,5));
   for(let y=scroll*34%48-48;y<H;y+=48)rect(0,y,W,2,'#172568');
-  for(const b of blocks){ // 地面建筑同样分层堆叠
-    for(let z=0;z<6;z++)rect(b.x,b.y-z*3,b.w,b.h,z<5?'#0a0d30':b.c);
-    rect(b.x+8,b.y-7,b.w-16,4,'#ffc92866');
-  }
+  blocks.forEach((b,i)=>{const m=buildings[i%3];shadow(m,b.x,b.y,12);stack(m,b.x,b.y-m.layers.length)});
   for(const s of stars)rect(s.x,s.y,s.v>75?3:2,s.v>75?6:2,s.v>75?'#fff':'#6f86e8');
   for(const d of drops){
-    for(let z=0;z<6;z++)rect(d.x-13,d.y-13-z*2,26,26,z<5?'#3a1760':FORMS[d.f][1]);
-    text(FORMS[d.f][0][0],d.x,d.y-10,15);
+    const m=dropModels[d.f],r=scroll*2.4,y=d.y+Math.sin(scroll*5)*3;
+    shadow(m,d.x,d.y,24,r);stack(m,d.x,y,r);
+    text(FORMS[d.f][0],d.x,d.y+27,12,FORMS[d.f][1]);
   }
   for(const e of foesLive){
-    img(e.hit>0&&e.t?foeWhite:e.img,e.x,e.y);
-    if(e.hit>0&&!e.t)rect(e.x-10,e.y-10,20,20,'#fff');
+    const r=Math.sin(e.age*1.1)*(e.t?.3:.6),bank=Math.cos(e.age*(e.t?1.3:2))*(e.t?.25:.5);
+    shadow(e.img,e.x,e.y,30,r,bank);stack(e.img,e.x,e.y,r,bank,e.hit>0);
     if(e.t){
-      rect(e.x-32,e.y-38,64,4,'#000');rect(e.x-32,e.y-38,64*Math.max(0,e.hp/e.max),4,'#ffc928');
-      rect(e.x-62,e.y+27,124,30,'#ffc928');rect(e.x-59,e.y+30,118,24,'#1b1054');
-      text(e.t,e.x,e.y+43,17,'#fff','center',112);
+      rect(e.x-32,e.y-49,64,4,'#000');rect(e.x-32,e.y-49,64*Math.max(0,e.hp/e.max),4,'#ffc928');
+      rect(e.x-62,e.y+39,124,30,'#ffc928');rect(e.x-59,e.y+42,118,24,'#1b1054');
+      text(e.t,e.x,e.y+55,17,'#fff','center',112);
     }
   }
   for(const b of shots)rect(b.x-2,b.y-7,4,14,b.hom?'#b6ff3b':'#fff36b');
   for(const b of bad){rect(b.x-5,b.y-5,10,10,'#ff3d9a');rect(b.x-2,b.y-2,4,4,'#fff')}
   if(state!='over'&&state!='start'){
-    if(S.form=='laser'&&state=='play'){const w=6+S.lv;rect(p.x-w,0,w*2,p.y-22,'#22e4ff44');rect(p.x-w/2,0,w,p.y-22,'#22e4ff');rect(p.x-2,0,4,p.y-22,'#fff')}
+    if(S.form=='laser'&&state=='play'){const w=6+Math.min(S.lv,14);rect(p.x-w,0,w*2,p.y-22,'#22e4ff44');rect(p.x-w/2,0,w,p.y-22,'#22e4ff');rect(p.x-2,0,4,p.y-22,'#fff')}
+    const bk=p.bank||0;
+    shadow(ships[S.form],p.x,p.y,34,0,bk);
     if(p.inv<=0||(p.inv*10|0)%2){
-      for(const s of[-6,6]){const l=rnd(10,22)+S.lv;rect(p.x+s-3,p.y+18,6,l,'#ff5a1f');rect(p.x+s-1,p.y+18,3,l*.6,'#ffe56b')}
-      img(ships[S.form],p.x,p.y);
-      if(S.form=='wing')for(const s of[-42,42])img(wingman,p.x+s,p.y+6);
+      for(const s of[-7,7]){const l=rnd(10,22)+Math.min(S.lv,15);rect(p.x+s-3,p.y+27,6,l,'#ff5a1f');rect(p.x+s-1,p.y+27,3,l*.6,'#ffe56b')}
+      stack(ships[S.form],p.x,p.y,0,bk);
+      if(S.form=='wing')for(const s of[-42,42])stack(wingman,p.x+s,p.y+8,0,bk);
     }
-    for(let i=0;i<S.shield;i++){
-      g.strokeStyle='#22e4ff';g.lineWidth=2;g.beginPath();g.arc(p.x,p.y,33+i*6,0,7);g.stroke();
-      const a=scroll*4+i*2;rect(p.x+Math.cos(a)*(33+i*6)-4,p.y+Math.sin(a)*(33+i*6)-4,8,8,'#fff');
+    if(S.shield){
+      g.strokeStyle='#22e4ff';g.lineWidth=S.shield*2;g.beginPath();g.arc(p.x,p.y,35,0,7);g.stroke();
+      for(let i=0;i<S.shield;i++){const a=scroll*4+i*Math.PI;rect(p.x+Math.cos(a)*35-4,p.y+Math.sin(a)*35-4,8,8,'#fff')}
     }
   }
   for(const o of parts)rect(o.x,o.y,o.s,o.s,o.c);
@@ -244,10 +310,11 @@ function draw(){
   text('得分 '+S.score,10,18,15,'#ffc928','left');
   text('生命 '+'♥'.repeat(Math.max(0,S.lives)),W/2,18,15,'#ff6a8a');
   text(`Lv.${S.lv} ${FORMS[S.form][0]}`,W-10,18,15,FORMS[S.form][1],'right');
+  text('v3',W-10,76,11,'#8f86d8','right');
   text(q?q.word:'准备出击',W/2,56,34,'#fff','center',390);
   text('连对 '+S.streak,10,94,14,'#fff','left');
   for(let i=0;i<5;i++)rect(78+i*17,88,13,12,i<S.streak%5?'#8dff6a':'#3b3272');
-  text('能量罩 '+S.shield,W-10,94,14,'#22e4ff','right');
+  text('能量罩 '+(S.shield?S.shield+'/2':'0'),W-10,94,14,'#22e4ff','right');
   if(msg.t>0)text(msg.text,W/2,H*.52,23,msg.color,'center',400);
 }
 
@@ -255,7 +322,7 @@ function draw(){
 function menu(title,info,btn){
   $('title').textContent=title;$('info').innerHTML=info;$('go').textContent=btn;$('menu').style.display='flex';
 }
-const HELP='射击携带<b>正确中文释义</b>的敌机。答对升级，答错降级；连对 5 题得能量罩。<br>击毁敌机可能掉落形态道具。<br><br>鼠标移动或单指拖动<br>WASD / HJKL / 方向键移动<br>自动开火，P 或 Esc 暂停，M 静音';
+const HELP='射击携带<b>正确中文释义</b>的敌机。答对 +1 级，答错 -1 级（最低 0）；连对 5 题得能量罩，可挡 2 次伤害。共 2 条命。<br>击毁敌机可能掉落形态道具。<br><br>鼠标移动或单指拖动<br>WASD / HJKL / 方向键移动<br>自动开火，P 或 Esc 暂停，M 静音';
 function audio(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
 function start(){
   audio();
@@ -267,7 +334,7 @@ function togglePause(){
   else if(state=='pause')start();
 }
 function toggleMute(){muted=!muted;$('mute').textContent=muted?'声音关':'声音开'}
-$('go').onclick=start;$('pause').onclick=togglePause;$('mute').onclick=toggleMute;
+$('go').onclick=start;$('pause').onclick=()=>{if(!fingers.size)togglePause()};$('mute').onclick=()=>{if(!fingers.size)toggleMute()};
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(/^(Space|Enter|Arrow|Key[WASDHJKLPM]|Escape)/.test(e.code))e.preventDefault();
@@ -278,21 +345,28 @@ addEventListener('keydown',e=>{
   if(e.code=='KeyM')toggleMute();
 });
 addEventListener('keyup',e=>delete keys[e.code]);
-// 触屏只认第一根手指，并按相对位移移动，避免跳位
-let finger=null,last;
+// 多指：按 pointerId 记录每根手指；只有最早按下的一指控制，抬起后下一指按相对位移接管
+const fingers=new Map();
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();
-  if(e.pointerType!='mouse'&&finger===null){finger=e.pointerId;last=[e.clientX,e.clientY];try{cv.setPointerCapture(finger)}catch(_){}}
+  if(e.pointerType=='mouse')return;
+  fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
 });
 cv.addEventListener('pointermove',e=>{
-  if(state!='play')return;
-  if(e.pointerType=='mouse'){const r=cv.getBoundingClientRect();p.x=(e.clientX-r.left)/scale;p.y=(e.clientY-r.top)/scale}
-  else if(e.pointerId===finger){p.x+=(e.clientX-last[0])/scale*1.25;p.y+=(e.clientY-last[1])/scale*1.25;last=[e.clientX,e.clientY]}
+  if(e.pointerType=='mouse'){
+    if(state=='play'){const r=cv.getBoundingClientRect();p.x=(e.clientX-r.left)/scale;p.y=(e.clientY-r.top)/scale}
+    return;
+  }
+  const last=fingers.get(e.pointerId);
+  if(!last)return;
+  if(state=='play'&&e.pointerId===fingers.keys().next().value){p.x+=(e.clientX-last[0])/scale*1.25;p.y+=(e.clientY-last[1])/scale*1.25}
+  fingers.set(e.pointerId,[e.clientX,e.clientY]);
 });
-const lift=e=>{if(e.pointerId===finger)finger=null};
+const lift=e=>fingers.delete(e.pointerId);
 addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-addEventListener('blur',()=>{if(state=='play')togglePause()});
+addEventListener('blur',()=>{fingers.clear();for(const c in keys)delete keys[c];if(state=='play')togglePause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state=='play')togglePause()});
 function resize(){
   H=Math.max(640,Math.min(900,W*innerHeight/innerWidth));
@@ -309,7 +383,7 @@ function loop(t){
   if(state!='pause'){ambient(dt);if(state=='play')update(dt)}
   draw();requestAnimationFrame(loop);
 }
-resize();reset();menu('单词战机',HELP,'开始游戏');requestAnimationFrame(loop);
+resize();reset();menu('单词战机 v3',HELP,'开始游戏');requestAnimationFrame(loop);
 </script>
 </body>
 </html>
