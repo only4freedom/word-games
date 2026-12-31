@@ -370,6 +370,7 @@ kbd{display:inline-block;padding:1px 5px;background:#1c2844;border:2px solid #00
 
 <div data-page-node-id="ADZ0Ne87oPNzWrQbrs8cxV" aria-live="polite" id="padHint"></div>
 <div data-page-node-id="IbF4RB5pYB7grfqJlPEqXJ" id="toast"></div>
+<script src="vocab6.js"></script>
 <script data-page-node-id="0FRBgtTNRN2PaICPURvJd2" data-pnid-children="sBkNUGxPm1tuk1Ch0uzzfD">
 'use strict';
 
@@ -763,6 +764,7 @@ const Music=(function(){
    词库 / 出题
    ========================================================== */
 function loadVocab(){
+  if(window.WORD_GRADE===6 && window.GRADE6_RAW_VOCAB) return window.GRADE6_RAW_VOCAB;
   try{ const r=localStorage.getItem('wdb_ship_vocab'); if(r){ const o=JSON.parse(r); if(o&&typeof o==='object') return o; } }catch(e){}
   return DEFAULT_VOCAB;
 }
